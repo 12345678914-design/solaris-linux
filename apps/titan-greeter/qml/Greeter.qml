@@ -2,9 +2,12 @@ import QtQuick
 import QtQuick.Window
 import QtQuick.Controls
 
-// Pantalla de inicio de sesion de Inti OS, con el mismo aspecto que la de
-// bloqueo de titan-shell: reloj arriba, la cuenta elegida en el centro y el
-// resto de cuentas debajo para cambiar con un clic.
+// Pantalla de inicio de sesion de Inti OS, diseno «Tarjeta de cristal» (el
+// mismo que la pantalla de bloqueo, disenos/pantalla-bloqueo/03): hora arriba
+// a la izquierda, energia arriba a la derecha y una tarjeta de cristal en el
+// centro. Con varias cuentas la tarjeta se abre: la lista a la izquierda (la
+// elegida en azul, un punto verde si tiene la sesion abierta) y la cuenta
+// elegida con su contrasena a la derecha.
 Window {
     id: ventana
     visible: true
@@ -22,6 +25,16 @@ Window {
     // La cuenta elegida ya tiene la sesion abierta (bloqueada): se vuelve a
     // ella en vez de entrar dos veces.
     readonly property bool conSesion: elegido !== "" && sistema.sesiones[elegido] !== undefined
+    readonly property bool varias: usuarios.usuarios.length > 1
+    // «Ana y Luis tienen la sesión abierta»
+    readonly property string textoSesiones: {
+        var l = usuarios.usuarios, n = []
+        for (var i = 0; i < l.length; ++i)
+            if (sistema.sesiones[l[i].usuario] !== undefined) n.push(l[i].nombre.split(" ")[0])
+        if (n.length === 0) return ""
+        if (n.length === 1) return n[0] + " tiene la sesión abierta"
+        return n.slice(0, -1).join(", ") + " y " + n[n.length - 1] + " tienen la sesión abierta"
+    }
     readonly property var cuenta: {
         var l = usuarios.usuarios
         for (var i = 0; i < l.length; ++i)
@@ -121,23 +134,27 @@ Window {
     // ── Reloj ────────────────────────────────────────────────────────────
     Column {
         anchors.top: parent.top
-        anchors.topMargin: parent.height * 0.10
-        anchors.horizontalCenter: parent.horizontalCenter
-        spacing: 4
-        Text {
-            id: fecha
-            anchors.horizontalCenter: parent.horizontalCenter
-            color: "#e2e6f0"
-            font.pixelSize: 18
-            font.weight: Font.Medium
-        }
+        anchors.left: parent.left
+        anchors.topMargin: 44
+        anchors.leftMargin: 64
+        spacing: -4
         Text {
             id: hora
-            anchors.horizontalCenter: parent.horizontalCenter
             color: "#ffffff"
-            font.pixelSize: 76
-            font.weight: Font.Light
-            font.letterSpacing: -1.5
+            font.pixelSize: Math.round(Math.min(ventana.height * 0.11, 88))
+            font.weight: Font.Bold
+            font.letterSpacing: -2
+            style: Text.Raised
+            styleColor: Qt.rgba(0, 0, 0, 0.18)
+        }
+        Text {
+            id: fecha
+            leftPadding: 4
+            color: "#e2e6f0"
+            font.pixelSize: 19
+            font.weight: Font.Medium
+            style: Text.Raised
+            styleColor: Qt.rgba(0, 0, 0, 0.18)
         }
         Timer {
             interval: 1000; running: true; repeat: true; triggeredOnStart: true
@@ -150,31 +167,109 @@ Window {
         }
     }
 
-    // ── Cuenta elegida ───────────────────────────────────────────────────
-    Item {
+    // ── La tarjeta de cristal ────────────────────────────────────────────
+    Rectangle {
         id: tarjeta
-        width: 320
-        height: 250
-        anchors.verticalCenter: parent.verticalCenter
-        anchors.verticalCenterOffset: 20
+        readonly property real anchoCuenta: 320
+        width: (ventana.varias ? listaCuentas.width + 1 : 0) + anchoCuenta
+        height: Math.max(columnaCuenta.implicitHeight + 56, ventana.varias ? listaCuentas.implicitHeight + 36 : 0)
+        y: (parent.height - height) / 2 + 20
         property real desvio: 0
         x: (parent.width - width) / 2 + desvio
+        radius: 24
+        border.color: Qt.rgba(1, 1, 1, 0.22)
+        border.width: 1
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: Qt.rgba(0.14, 0.15, 0.19, 0.74) }
+            GradientStop { position: 1.0; color: Qt.rgba(0.06, 0.07, 0.10, 0.70) }
+        }
+
+        // Lista de cuentas (solo si hay más de una)
+        Column {
+            id: listaCuentas
+            visible: ventana.varias
+            x: 14
+            y: 18
+            width: 230
+            spacing: 6
+            Repeater {
+                model: usuarios.usuarios
+                Rectangle {
+                    readonly property bool elegida: modelData.usuario === ventana.elegido
+                    width: listaCuentas.width
+                    height: 44
+                    radius: 10
+                    color: elegida ? "#0a84ff" : (filaRaton.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : "transparent")
+                    Rectangle {
+                        id: miniAvatar
+                        x: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 28; height: 28; radius: 14
+                        color: ventana.colorDe(modelData.nombre)
+                        border.color: Qt.rgba(1, 1, 1, 0.5)
+                        border.width: elegida ? 1.5 : 0
+                        Text { anchors.centerIn: parent; text: modelData.nombre.charAt(0).toUpperCase(); color: "#ffffff"; font.pixelSize: 13; font.bold: true }
+                        // Sesión abierta
+                        Rectangle {
+                            visible: sistema.sesiones[modelData.usuario] !== undefined
+                            anchors.right: parent.right
+                            anchors.bottom: parent.bottom
+                            anchors.margins: -2
+                            width: 11; height: 11; radius: 5.5
+                            color: "#30d158"
+                            border.color: "#ffffff"
+                            border.width: 1.5
+                        }
+                    }
+                    Text {
+                        anchors.left: miniAvatar.right
+                        anchors.leftMargin: 12
+                        anchors.right: parent.right
+                        anchors.rightMargin: 10
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: modelData.nombre
+                        elide: Text.ElideRight
+                        color: "#ffffff"
+                        font.pixelSize: 13
+                        font.weight: elegida ? Font.DemiBold : Font.Normal
+                    }
+                    MouseArea {
+                        id: filaRaton
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: ventana.elegir(modelData.usuario)
+                    }
+                }
+            }
+        }
+        Rectangle {
+            visible: ventana.varias
+            x: listaCuentas.x + listaCuentas.width + 14
+            y: 18
+            width: 1
+            height: parent.height - 36
+            color: Qt.rgba(1, 1, 1, 0.16)
+        }
 
         Column {
-            anchors.fill: parent
-            spacing: 14
+            id: columnaCuenta
+            x: ventana.varias ? listaCuentas.x + listaCuentas.width + 15 : 0
+            y: 28
+            width: tarjeta.anchoCuenta
+            spacing: 12
 
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: 96; height: 96; radius: 48
+                width: 88; height: 88; radius: 44
                 color: ventana.cuenta ? ventana.colorDe(ventana.cuenta.nombre) : "#1e2433"
-                border.color: Qt.rgba(1, 1, 1, 0.28)
-                border.width: 2.5
+                border.color: "#0a84ff"
+                border.width: 3
                 Text {
                     anchors.centerIn: parent
                     text: ventana.cuenta ? ventana.cuenta.nombre.charAt(0).toUpperCase() : "?"
                     color: "#ffffff"
-                    font.pixelSize: 44
+                    font.pixelSize: 40
                     font.bold: true
                 }
             }
@@ -189,11 +284,11 @@ Window {
 
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: 240
+                width: 250
                 height: 36
-                radius: 18
+                radius: 12
                 visible: ventana.cuenta !== null && !ventana.conSesion
-                color: Qt.rgba(0, 0, 0, 0.24)
+                color: Qt.rgba(1, 1, 1, 0.12)
                 border.color: ventana.hayError ? "#ff453a" : (clave.activeFocus ? "#0a84ff" : Qt.rgba(1, 1, 1, 0.24))
                 border.width: clave.activeFocus || ventana.hayError ? 1.5 : 1
 
@@ -280,6 +375,14 @@ Window {
                 opacity: ventana.hayError ? 1 : 0
                 Behavior on opacity { NumberAnimation { duration: 150 } }
             }
+
+            Row {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: ventana.varias && ventana.textoSesiones !== ""
+                spacing: 6
+                Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 7; height: 7; radius: 3.5; color: "#30d158" }
+                Text { text: ventana.textoSesiones; color: Qt.rgba(1, 1, 1, 0.75); font.pixelSize: 11 }
+            }
         }
     }
 
@@ -290,59 +393,6 @@ Window {
         NumberAnimation { target: tarjeta; property: "desvio"; to: -9; duration: 50 }
         NumberAnimation { target: tarjeta; property: "desvio"; to: 9; duration: 50 }
         NumberAnimation { target: tarjeta; property: "desvio"; to: 0; duration: 40 }
-    }
-
-    // ── Resto de cuentas ─────────────────────────────────────────────────
-    Row {
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: pieEnergia.top
-        anchors.bottomMargin: 36
-        spacing: 22
-        visible: usuarios.usuarios.length > 1
-
-        Repeater {
-            model: usuarios.usuarios
-            Column {
-                spacing: 6
-                opacity: modelData.usuario === ventana.elegido ? 1 : (otraRaton.containsMouse ? 0.95 : 0.65)
-                Behavior on opacity { NumberAnimation { duration: 120 } }
-                Rectangle {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    width: 52; height: 52; radius: 26
-                    color: ventana.colorDe(modelData.nombre)
-                    border.width: modelData.usuario === ventana.elegido ? 2.5 : 0
-                    border.color: "#ffffff"
-                    Text {
-                        anchors.centerIn: parent
-                        text: modelData.nombre.charAt(0).toUpperCase()
-                        color: "#ffffff"; font.pixelSize: 22; font.bold: true
-                    }
-                    // Sesion abierta
-                    Rectangle {
-                        visible: sistema.sesiones[modelData.usuario] !== undefined
-                        anchors.right: parent.right
-                        anchors.bottom: parent.bottom
-                        width: 14; height: 14; radius: 7
-                        color: "#30d158"
-                        border.color: "#ffffff"
-                        border.width: 2
-                    }
-                    MouseArea {
-                        id: otraRaton
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: ventana.elegir(modelData.usuario)
-                    }
-                }
-                Text {
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    text: modelData.nombre
-                    color: "#e2e6f0"
-                    font.pixelSize: 12
-                }
-            }
-        }
     }
 
     // ── Pie: usuarios y grupos, energia ──────────────────────────────────
@@ -374,10 +424,11 @@ Window {
 
     Row {
         id: pieEnergia
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 28
-        anchors.horizontalCenter: parent.horizontalCenter
-        spacing: 36
+        anchors.top: parent.top
+        anchors.right: parent.right
+        anchors.topMargin: 30
+        anchors.rightMargin: 30
+        spacing: 18
 
         Repeater {
             model: [
@@ -404,8 +455,11 @@ Window {
                 Text {
                     anchors.horizontalCenter: parent.horizontalCenter
                     text: modelData.texto
-                    color: "#c0c4d2"
+                    color: "#ffffff"
                     font.pixelSize: 11
+                    font.weight: Font.Medium
+                    style: Text.Raised
+                    styleColor: Qt.rgba(0, 0, 0, 0.45)
                 }
             }
         }
