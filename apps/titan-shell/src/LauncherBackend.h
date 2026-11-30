@@ -47,6 +47,12 @@ public:
     Q_INVOKABLE QVariantList propiedadesApp(const QString &desktop) const;
     // Con contraseña de administrador (pkexec titan-desinstalar) o flatpak
     Q_INVOKABLE void desinstalar(const QString &desktop, const QString &nombre);
+    // Menú de inicio «Amanecer» (se leen al abrirlo; nada queda en memoria
+    // ni se vigila en segundo plano):
+    //   carpetas:  [{ruta, nombre}]  Documentos, Descargas, Imágenes, Música
+    //   recientes: [{ruta, nombre, cuando, imagen}]  de recently-used.xbel
+    Q_INVOKABLE QVariantList carpetasInicio() const;
+    Q_INVOKABLE QVariantList archivosRecientes(int cuantos = 3) const;
     QVariantList categorias() const { return m_categorias; }
     QString categoria() const { return m_categoria; }
     QVariantList ajustes() const { return m_ajustes; }

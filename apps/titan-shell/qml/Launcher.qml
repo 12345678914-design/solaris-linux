@@ -5,12 +5,43 @@ import QtQuick.Effects   // MultiEffect (Qt 6.5+), solo para recortar esquinas
 
 Item {
     id: launcher
-    width: 740
-    height: 530
+    // Diseño «Amanecer» (disenos/menu-inicio/07-amanecer.png): franja cálida
+    // con el sol, el saludo y la energía; a la derecha apps, carpetas y
+    // «Seguir donde lo dejaste».
+    width: 880
+    height: 600
 
     // ---------- Estado ----------
     readonly property real panelRadius: 24
-    readonly property int columns: 5
+    readonly property int columns: 6
+    readonly property real anchoFranja: 256
+    readonly property real margenDer: anchoFranja + 22
+    // Inicio (apps destacadas, carpetas y recientes) o la lista completa
+    property bool vistaTodas: false
+    readonly property bool enInicio: !vistaTodas && searchField.text.length === 0
+    property var carpetas: []
+    property var recientes: []
+    // Las que se ven en «Tus apps» (orden del diseño; luego el resto)
+    readonly property var preferidas: ["titan-finder", "firefox", "titan-settings", "titan-terminal",
+        "onlyoffice", "discover", "titan-musica", "titan-fotos", "titan-video", "titan-calendar",
+        "titan-calc", "titan-clock"]
+    readonly property var inicioApps: {
+        var todas = launcherBackend.apps || [], r = [], usadas = {}
+        function clave(a) { return ((a.exec || "") + " " + (a.icon || "") + " " + (a.desktop || "")).toLowerCase() }
+        for (var p = 0; p < preferidas.length && r.length < 12; ++p)
+            for (var i = 0; i < todas.length; ++i)
+                if (!usadas[i] && clave(todas[i]).indexOf(preferidas[p]) !== -1) { usadas[i] = true; r.push(todas[i]); break }
+        for (var j = 0; j < todas.length && r.length < 12; ++j)
+            if (!usadas[j]) { usadas[j] = true; r.push(todas[j]) }
+        return r
+    }
+    // Nombre para el saludo: el nombre de pila de la cuenta
+    readonly property string nombre: {
+        var n = (shellBackend.userDisplayName || shellBackend.userName || "").trim()
+        return n.split(" ")[0]
+    }
+    readonly property int cuentaVista: enInicio ? inicioApps.length : appGrid.count
+    function appVista(i) { return enInicio ? inicioApps[i] : launcherBackend.apps[i] }
     readonly property bool open: shellBackend.launcherVisible
     property int selectedIndex: -1
     property string pendingPower: ""          // "", "reboot" o "poweroff"
@@ -20,9 +51,6 @@ Item {
     readonly property string wallpaperPath: shellBackend.currentWallpaper ? shellBackend.currentWallpaper : ""
     readonly property bool hasGlass: wallpaperPath !== ""
 
-    // Opcional: lista de apps recientes. Si no existe, la fila "Recientes" no se muestra.
-    readonly property var recents: launcherBackend.recentApps ? launcherBackend.recentApps : []
-    readonly property bool showRecents: searchField.text.length === 0 && recents.length > 0
 
     TitanTheme { id: titanTheme }   // una sola instancia
 
@@ -156,7 +184,7 @@ Item {
 
     // Intro: la app elegida; si no hay apps, el primer ajuste o archivo
     function abrirPrimero() {
-        if (appGrid.count > 0 && selectedIndex >= 0) launchApp(launcherBackend.apps[selectedIndex])
+        if (cuentaVista > 0 && selectedIndex >= 0) launchApp(appVista(selectedIndex))
         else if (launcherBackend.ajustes.length > 0) abrirAjuste(launcherBackend.ajustes[0])
         else if (launcherBackend.archivos.length > 0) abrirArchivo(launcherBackend.archivos[0])
     }
@@ -167,7 +195,7 @@ Item {
     }
 
     function moveSelection(delta) {
-        var n = appGrid.count
+        var n = cuentaVista
         if (n <= 0) return
         if (selectedIndex < 0) { selectedIndex = 0; return }
         var t = selectedIndex + delta
@@ -181,6 +209,7 @@ Item {
     }
 
     function elegirCategoria(id) {
+        vistaTodas = true
         launcherBackend.categoria = id
         selectedIndex = appGrid.count > 0 ? 0 : -1
         appGrid.positionViewAtBeginning()
@@ -191,6 +220,7 @@ Item {
     function cambiarCategoria(paso) {
         var c = launcherBackend.categorias, n = c.length
         if (n === 0) return
+        if (!vistaTodas) { elegirCategoria(launcherBackend.categoria); return }
         var i = 0
         for (var k = 0; k < n; ++k) if (c[k].id === launcherBackend.categoria) i = k
         elegirCategoria(c[(i + paso + n) % n].id)
@@ -198,7 +228,11 @@ Item {
 
     function resetState() {
         launcherBackend.categoria = "todas"
+        vistaTodas = false
         searchField.text = ""
+        carpetas = launcherBackend.carpetasInicio()
+        recientes = launcherBackend.archivosRecientes(3)
+        reloj.ahora = new Date()
         pendingPower = ""
         selectedIndex = appGrid.count > 0 ? 0 : -1
         searchField.forceActiveFocus()
@@ -212,9 +246,10 @@ Item {
     }
 
     function cancelPower() { pendingPower = "" }
+    function launcherBackendCategoriaInicio() { launcherBackend.categoria = "todas"; selectedIndex = cuentaVista > 0 ? 0 : -1 }
 
     onSelectedIndexChanged: {
-        if (selectedIndex >= 0) appGrid.positionViewAtIndex(selectedIndex, GridView.Contain)
+        if (selectedIndex >= 0 && !enInicio) appGrid.positionViewAtIndex(selectedIndex, GridView.Contain)
     }
 
     onPendingPowerChanged: {
@@ -222,6 +257,7 @@ Item {
         else searchField.forceActiveFocus()
     }
 
+    onEnInicioChanged: selectedIndex = cuentaVista > 0 ? 0 : -1
     onOpenChanged: {
         if (!open) cerrarMenus()
         if (open) {
@@ -268,14 +304,17 @@ Item {
             Behavior on color { ColorAnimation { duration: 120 } }
         }
 
+        // Arriba fijo: con nombres de dos líneas los iconos no se desalinean
         Column {
-            anchors.centerIn: parent
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.top: parent.top
+            anchors.topMargin: 10
             spacing: 7
 
             Item {
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: 54
-                height: 54
+                width: 48
+                height: 48
                 scale: cell.selected ? 1.08 : 1.0
                 Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
 
@@ -320,102 +359,66 @@ Item {
         }
     }
 
-    // Botón de energía con icono dibujado (sin emojis)
-    component PowerButton: Rectangle {
-        id: pb
-        property string kind: "power"          // "lock" | "sleep" | "reboot" | "power"
-        property color iconColor: "white"
-        property color baseColor: Qt.rgba(1, 1, 1, 0.08)
-        property color hoverColor: Qt.rgba(1, 1, 1, 0.18)
-        signal clicked()
-
-        width: 34
-        height: 28
-        radius: 8
-        color: pbMouse.containsMouse ? hoverColor : baseColor
-        Behavior on color { ColorAnimation { duration: 100 } }
-
-        onIconColorChanged: pbCanvas.requestPaint()
-
-        Canvas {
-            id: pbCanvas
-            anchors.centerIn: parent
-            width: 16
-            height: 16
-            onPaint: {
-                var c = getContext("2d")
-                c.reset()
-                c.strokeStyle = pb.iconColor
-                c.fillStyle = pb.iconColor
-                c.lineWidth = 1.6
-                c.lineCap = "round"
-                c.lineJoin = "round"
-                if (pb.kind === "power") {
-                    c.beginPath()
-                    c.arc(8, 9, 5.5, -Math.PI / 2 + 0.65, -Math.PI / 2 - 0.65 + 2 * Math.PI)
-                    c.stroke()
-                    c.beginPath()
-                    c.moveTo(8, 2)
-                    c.lineTo(8, 8)
-                    c.stroke()
-                } else if (pb.kind === "lock") {
-                    // Candado cerrado estilo Apple
-                    c.beginPath()
-                    c.arc(8, 6.2, 3.2, Math.PI, 0, false)
-                    c.stroke()
-                    c.beginPath()
-                    c.rect(3.5, 6.5, 9, 6.8)
-                    c.fill()
-                    c.fillStyle = pbMouse.containsMouse ? pb.hoverColor : pb.baseColor
-                    c.beginPath()
-                    c.arc(8, 9.5, 1.2, 0, 2 * Math.PI)
-                    c.fill()
-                } else if (pb.kind === "reboot") {
-                    c.beginPath()
-                    c.arc(8, 8, 5.5, -0.4, 4.5)
-                    c.stroke()
-                    c.beginPath()
-                    c.moveTo(4.7, 4.9)
-                    c.lineTo(6.8, 2.6)
-                    c.lineTo(3.9, 1.4)
-                    c.stroke()
-                } else {
-                    c.beginPath()
-                    c.arc(8, 8, 6, 0, 2 * Math.PI)
-                    c.fill()
-                    c.globalCompositeOperation = "destination-out"
-                    c.beginPath()
-                    c.arc(11.5, 5.5, 5, 0, 2 * Math.PI)
-                    c.fill()
-                }
-            }
-        }
-
-        MouseArea {
-            id: pbMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onClicked: pb.clicked()
+    // Iconos de energía dibujados (sin emojis), 16x16
+    function dibujarEnergia(c, kind, color) {
+        c.reset()
+        c.strokeStyle = color
+        c.fillStyle = color
+        c.lineWidth = 1.7
+        c.lineCap = "round"
+        c.lineJoin = "round"
+        if (kind === "power") {
+            c.beginPath(); c.arc(8, 9, 5.5, -Math.PI / 2 + 0.65, -Math.PI / 2 - 0.65 + 2 * Math.PI); c.stroke()
+            c.beginPath(); c.moveTo(8, 2); c.lineTo(8, 8); c.stroke()
+        } else if (kind === "lock") {
+            c.beginPath(); c.arc(8, 6.2, 3.2, Math.PI, 0, false); c.stroke()
+            c.beginPath(); c.rect(3.5, 6.5, 9, 6.8); c.fill()
+        } else if (kind === "reboot") {
+            c.beginPath(); c.arc(8, 8, 5.5, -0.4, 4.5); c.stroke()
+            c.beginPath(); c.moveTo(4.7, 4.9); c.lineTo(6.8, 2.6); c.lineTo(3.9, 1.4); c.stroke()
+        } else {
+            c.beginPath(); c.arc(8, 8, 6, 0, 2 * Math.PI); c.fill()
+            c.globalCompositeOperation = "destination-out"
+            c.beginPath(); c.arc(11.5, 5.5, 5, 0, 2 * Math.PI); c.fill()
         }
     }
 
-    // Chip de atajo de teclado
-    component KeyChip: Rectangle {
-        property string label: ""
-        property color chipColor: "white"
-        height: 18
-        width: chipText.implicitWidth + 12
-        radius: 5
-        color: "transparent"
-        border.color: Qt.rgba(chipColor.r, chipColor.g, chipColor.b, 0.35)
-        border.width: 1
+    // Botón ancho de la franja: Bloquear / Suspender / Reiniciar / Apagar
+    component FilaEnergia: Rectangle {
+        id: fe
+        property string kind: "lock"
+        property string texto: ""
+        property bool principal: false        // Apagar: blanco con texto rojo
+        signal clicked()
+        width: parent ? parent.width : 0
+        height: principal ? 44 : 38
+        radius: 10
+        color: principal ? (feRaton.containsMouse ? "#ffffff" : Qt.rgba(1, 1, 1, 0.93))
+                         : (feRaton.containsMouse ? Qt.rgba(1, 1, 1, 0.30) : Qt.rgba(1, 1, 1, 0.17))
+        Behavior on color { ColorAnimation { duration: 110 } }
+        readonly property color tinta: principal ? "#c6352c" : "#ffffff"
+        Canvas {
+            id: feIcono
+            x: 18
+            anchors.verticalCenter: parent.verticalCenter
+            width: 16; height: 16
+            onPaint: launcher.dibujarEnergia(getContext("2d"), fe.kind, fe.tinta)
+        }
         Text {
-            id: chipText
-            anchors.centerIn: parent
-            text: parent.label
-            color: parent.chipColor
-            font.pixelSize: 10
+            anchors.left: feIcono.right
+            anchors.leftMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            text: fe.texto
+            color: fe.tinta
+            font.pixelSize: 13
+            font.weight: fe.principal ? Font.DemiBold : Font.Medium
+        }
+        MouseArea {
+            id: feRaton
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: fe.clicked()
         }
     }
 
@@ -443,10 +446,10 @@ Item {
         anchors.topMargin: 20
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.leftMargin: 24
-        anchors.rightMargin: 24
-        height: 46
-        radius: 15
+        anchors.leftMargin: launcher.margenDer
+        anchors.rightMargin: 22
+        height: 42
+        radius: 12
         color: titanTheme.contentCardBg
         border.color: searchField.activeFocus ? titanTheme.accent : titanTheme.contentCardBorder
         border.width: searchField.activeFocus ? 1.5 : 1
@@ -495,7 +498,7 @@ Item {
                 id: searchField
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width - 64
-                placeholderText: qsTr("Buscar aplicaciones, ajustes y archivos…")
+                placeholderText: qsTr("Escribe para buscar aplicaciones, ajustes y archivos")
                 font.pixelSize: 13
                 focus: true
                 background: null
@@ -510,6 +513,7 @@ Item {
                 Keys.onEscapePressed: {
                     if (launcher.menuApp !== null || launcher.propsVisible || launcher.confirmarQuitar) launcher.cerrarMenus()
                     else if (text.length > 0) text = ""
+                    else if (launcher.vistaTodas) { launcher.vistaTodas = false; launcher.launcherBackendCategoriaInicio() }
                     else shellBackend.closeLauncher()
                 }
 
@@ -558,49 +562,197 @@ Item {
         }
     }
 
-    // ---------- 2. RECIENTES (solo sin búsqueda y si el backend las ofrece) ----------
+    // ---------- 2. INICIO: tus apps, carpetas y «Seguir donde lo dejaste» ----------
+    component Titulo: Text {
+        color: titanTheme.contentTextPrimary
+        font.pixelSize: 13
+        font.weight: Font.DemiBold
+    }
+
     Item {
-        id: recentsBlock
+        id: vistaInicio
+        visible: launcher.enInicio
         anchors.top: searchContainer.bottom
-        anchors.topMargin: 10
+        anchors.topMargin: 16
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 18
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.leftMargin: 24
-        anchors.rightMargin: 24
-        height: launcher.showRecents ? 118 : 0
-        visible: launcher.showRecents
-        clip: true
+        anchors.leftMargin: launcher.margenDer
+        anchors.rightMargin: 22
 
+        Titulo { id: tTusApps; x: 4; text: qsTr("Tus apps") }
         Text {
-            id: recentsLabel
-            x: 4
-            anchors.top: parent.top
-            anchors.topMargin: 2
-            text: qsTr("Recientes")
-            color: titanTheme.contentTextSecondary
-            font.pixelSize: 11
-            font.weight: Font.DemiBold
+            anchors.right: parent.right
+            anchors.rightMargin: 4
+            anchors.verticalCenter: tTusApps.verticalCenter
+            text: qsTr("Todas ›")
+            color: ratonTodas.containsMouse ? titanTheme.accent : titanTheme.contentTextSecondary
+            font.pixelSize: 12
+            MouseArea {
+                id: ratonTodas
+                anchors.fill: parent
+                anchors.margins: -6
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: launcher.elegirCategoria("todas")
+            }
         }
 
-        Row {
-            anchors.top: recentsLabel.bottom
-            anchors.topMargin: 4
+        Grid {
+            id: rejillaInicio
+            anchors.top: tTusApps.bottom
+            anchors.topMargin: 6
+            columns: launcher.columns
             Repeater {
-                model: launcher.recents.length > launcher.columns ? launcher.columns : launcher.recents.length
+                model: launcher.inicioApps
                 delegate: AppCell {
-                    width: appGrid.cellWidth
-                    height: 92
-                    appName: launcher.recents[index].name
-                    iconSource: launcher.iconFor(launcher.recents[index].icon)
+                    required property var modelData
+                    required property int index
+                    width: Math.floor(vistaInicio.width / launcher.columns)
+                    height: 88
+                    appName: modelData.name
+                    iconSource: launcher.iconFor(modelData.icon)
+                    selected: launcher.selectedIndex === index
                     textColor: titanTheme.contentTextPrimary
                     hoverColor: titanTheme.itemHover
                     ringColor: titanTheme.glassBorder
-                    selected: recentMouseHover
-                    property bool recentMouseHover: false
-                    onEntered: recentMouseHover = true
-                    onExited: recentMouseHover = false
-                    onClicked: launcher.launchApp(launcher.recents[index])
-                    onMenuPedido: (x, y) => launcher.abrirMenu(launcher.recents[index], this, x, y)
+                    onEntered: launcher.selectedIndex = index
+                    onClicked: launcher.launchApp(modelData)
+                    onMenuPedido: (x, y) => launcher.abrirMenu(modelData, this, x, y)
+                }
+            }
+        }
+
+        Titulo { id: tCarpetas; x: 4; anchors.top: rejillaInicio.bottom; anchors.topMargin: 12; text: qsTr("Carpetas"); visible: launcher.carpetas.length > 0 }
+        Row {
+            id: filaCarpetas
+            anchors.top: tCarpetas.bottom
+            anchors.topMargin: 8
+            spacing: 8
+            visible: launcher.carpetas.length > 0
+            Repeater {
+                model: launcher.carpetas
+                delegate: Rectangle {
+                    required property var modelData
+                    height: 34
+                    width: filaCarpeta.implicitWidth + 26
+                    radius: 17
+                    color: ratonCarpeta.containsMouse ? titanTheme.itemHover : titanTheme.contentCardBg
+                    border.color: titanTheme.contentCardBorder
+                    Row {
+                        id: filaCarpeta
+                        anchors.centerIn: parent
+                        spacing: 8
+                        Image {
+                            width: 20; height: 20
+                            anchors.verticalCenter: parent.verticalCenter
+                            source: desktopBackend.iconoDe(modelData.ruta)
+                            sourceSize: Qt.size(40, 40)
+                            asynchronous: true
+                        }
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: modelData.nombre
+                            color: titanTheme.contentTextPrimary
+                            font.pixelSize: 12
+                            font.weight: Font.Medium
+                        }
+                    }
+                    MouseArea {
+                        id: ratonCarpeta
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: launcher.abrirArchivo(modelData)
+                    }
+                }
+            }
+        }
+
+        Titulo { id: tSeguir; x: 4; anchors.top: filaCarpetas.visible ? filaCarpetas.bottom : rejillaInicio.bottom; anchors.topMargin: 18; text: qsTr("Seguir donde lo dejaste") }
+        Text {
+            anchors.top: tSeguir.bottom
+            anchors.topMargin: 10
+            x: 4
+            visible: launcher.recientes.length === 0
+            text: qsTr("Los archivos que abras aparecerán aquí.")
+            color: titanTheme.contentTextSecondary
+            font.pixelSize: 12
+        }
+        Row {
+            anchors.top: tSeguir.bottom
+            anchors.topMargin: 8
+            anchors.bottom: parent.bottom
+            spacing: 10
+            Repeater {
+                model: launcher.recientes
+                delegate: Rectangle {
+                    id: tarjeta
+                    required property var modelData
+                    width: Math.floor((vistaInicio.width - 20) / 3)
+                    height: parent.height
+                    radius: 12
+                    color: ratonTarjeta.containsMouse ? titanTheme.itemHover : titanTheme.contentCardBg
+                    border.color: titanTheme.contentCardBorder
+                    // Vista previa: la imagen misma o una «hoja» con su icono
+                    Rectangle {
+                        id: hoja
+                        anchors.top: parent.top
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.margins: 7
+                        height: parent.height - 56
+                        radius: 7
+                        clip: true
+                        color: titanTheme.isDark ? "#e9eaee" : "#ffffff"
+                        border.color: Qt.rgba(0, 0, 0, 0.08)
+                        Image {
+                            anchors.fill: parent
+                            visible: tarjeta.modelData.imagen
+                            source: tarjeta.modelData.imagen ? "file://" + tarjeta.modelData.ruta : ""
+                            sourceSize: Qt.size(320, 200)
+                            fillMode: Image.PreserveAspectCrop
+                            asynchronous: true
+                        }
+                        Column {
+                            visible: !tarjeta.modelData.imagen
+                            anchors.fill: parent
+                            anchors.margins: 12
+                            spacing: 7
+                            Repeater {
+                                model: [0.55, 0.9, 0.9, 0.7, 0.85]
+                                delegate: Rectangle { required property real modelData; width: hoja.width * modelData - 24; height: 4; radius: 2; color: "#c9ccd4" }
+                            }
+                        }
+                    }
+                    Row {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        anchors.margins: 10
+                        spacing: 8
+                        Image {
+                            width: 22; height: 22
+                            anchors.verticalCenter: parent.verticalCenter
+                            source: desktopBackend.iconoDe(tarjeta.modelData.ruta)
+                            sourceSize: Qt.size(44, 44)
+                            asynchronous: true
+                        }
+                        Column {
+                            width: parent.width - 30
+                            anchors.verticalCenter: parent.verticalCenter
+                            Text { width: parent.width; text: tarjeta.modelData.nombre; elide: Text.ElideMiddle; color: titanTheme.contentTextPrimary; font.pixelSize: 12; font.weight: Font.DemiBold }
+                            Text { text: tarjeta.modelData.cuando; color: titanTheme.contentTextSecondary; font.pixelSize: 10 }
+                        }
+                    }
+                    MouseArea {
+                        id: ratonTarjeta
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: launcher.abrirArchivo(tarjeta.modelData)
+                    }
                 }
             }
         }
@@ -609,12 +761,13 @@ Item {
     // ---------- 3. ENCABEZADO DE SECCIÓN ----------
     Item {
         id: headerRow
-        anchors.top: recentsBlock.bottom
-        anchors.topMargin: 6
+        visible: !launcher.enInicio
+        anchors.top: searchContainer.bottom
+        anchors.topMargin: 14
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.leftMargin: 28
-        anchors.rightMargin: 28
+        anchors.leftMargin: launcher.margenDer + 2
+        anchors.rightMargin: 24
         height: 28
 
         Text {
@@ -627,11 +780,32 @@ Item {
             font.weight: Font.DemiBold
         }
 
+        // Volver al inicio
+        Rectangle {
+            id: atras
+            visible: searchField.text.length === 0
+            width: visible ? 26 : 0
+            height: 26
+            radius: 13
+            anchors.verticalCenter: parent.verticalCenter
+            color: ratonAtras.containsMouse ? titanTheme.itemHover : "transparent"
+            border.color: titanTheme.contentCardBorder
+            Text { anchors.centerIn: parent; text: "‹"; color: titanTheme.contentTextPrimary; font.pixelSize: 17 }
+            MouseArea {
+                id: ratonAtras
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: { launcher.vistaTodas = false; launcher.launcherBackendCategoriaInicio(); searchField.forceActiveFocus() }
+            }
+        }
+
         // Categorías (Todas, Productividad, Internet...). "Todas" deja fuera
         // las herramientas del sistema; están en "Sistema" y al buscar.
         ListView {
             id: filaCategorias
             anchors.fill: parent
+            anchors.leftMargin: atras.width + 8
             visible: searchField.text.length === 0
             orientation: ListView.Horizontal
             spacing: 6
@@ -678,18 +852,19 @@ Item {
     // ---------- 4. REJILLA ----------
     GridView {
         id: appGrid
+        visible: !launcher.enInicio
         anchors.top: headerRow.bottom
         anchors.topMargin: 6
-        anchors.bottom: otrosResultados.visible ? otrosResultados.top : footer.top
-        anchors.bottomMargin: 4
+        anchors.bottom: otrosResultados.visible ? otrosResultados.top : parent.bottom
+        anchors.bottomMargin: 14
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.leftMargin: 24
-        anchors.rightMargin: 24
+        anchors.leftMargin: launcher.margenDer
+        anchors.rightMargin: 22
         clip: true
 
         cellWidth: Math.floor(width / launcher.columns)
-        cellHeight: 100
+        cellHeight: 92
         model: launcherBackend.apps
         cacheBuffer: 500
         boundsBehavior: Flickable.StopAtBounds
@@ -822,12 +997,12 @@ Item {
         visible: searchField.text.trim().length >= 2 && (nAjustes > 0 || hayArchivos)
         // Sin apps que mostrar, los resultados suben arriba del todo
         anchors.top: appGrid.count === 0 ? headerRow.top : undefined
-        anchors.bottom: appGrid.count === 0 ? undefined : footer.top
-        anchors.bottomMargin: 6
+        anchors.bottom: appGrid.count === 0 ? undefined : parent.bottom
+        anchors.bottomMargin: 14
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.leftMargin: 24
-        anchors.rightMargin: 24
+        anchors.leftMargin: launcher.margenDer
+        anchors.rightMargin: 22
         height: 24 + 38 * Math.max(nAjustes, nArchivos, 1)
 
         Rectangle {
@@ -887,82 +1062,121 @@ Item {
         }
     }
 
-    // ---------- 5. BARRA INFERIOR: atajos + energía ----------
+    // ---------- 5. FRANJA «AMANECER»: sol, saludo, fecha y energía ----------
+    Timer {
+        id: reloj
+        property var ahora: new Date()
+        interval: 15000
+        repeat: true
+        running: launcher.open
+        onTriggered: ahora = new Date()
+    }
+
     Item {
-        id: footer
-        anchors.bottom: parent.bottom
-        anchors.left: parent.left
-        anchors.right: parent.right
-        height: 46
+        id: franja
+        width: launcher.anchoFranja
+        height: parent.height
+        clip: true      // recorta las esquinas derechas y los rayos del sol
 
         Rectangle {
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.leftMargin: 18
-            anchors.rightMargin: 18
-            height: 1
-            color: titanTheme.glassBorder
-            opacity: 0.6
-        }
-
-        Row {
-            anchors.left: parent.left
-            anchors.leftMargin: 26
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 14
-
-            Row {
-                spacing: 6
-                KeyChip { label: "←↑↓→"; chipColor: titanTheme.contentTextSecondary; anchors.verticalCenter: parent.verticalCenter }
-                Text { text: qsTr("navegar"); color: titanTheme.contentTextSecondary; font.pixelSize: 11; anchors.verticalCenter: parent.verticalCenter }
-            }
-            Row {
-                spacing: 6
-                KeyChip { label: "↵"; chipColor: titanTheme.contentTextSecondary; anchors.verticalCenter: parent.verticalCenter }
-                Text { text: qsTr("abrir"); color: titanTheme.contentTextSecondary; font.pixelSize: 11; anchors.verticalCenter: parent.verticalCenter }
-            }
-            Row {
-                spacing: 6
-                KeyChip { label: "esc"; chipColor: titanTheme.contentTextSecondary; anchors.verticalCenter: parent.verticalCenter }
-                Text { text: qsTr("cerrar"); color: titanTheme.contentTextSecondary; font.pixelSize: 11; anchors.verticalCenter: parent.verticalCenter }
+            width: parent.width + launcher.panelRadius + 2
+            height: parent.height
+            radius: launcher.panelRadius
+            gradient: Gradient {
+                GradientStop { position: 0.0;  color: "#eba63f" }
+                GradientStop { position: 0.45; color: "#e68a2e" }
+                GradientStop { position: 0.75; color: "#c45f45" }
+                GradientStop { position: 1.0;  color: "#7d3566" }
             }
         }
 
-        Row {
-            anchors.right: parent.right
-            anchors.rightMargin: 24
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 6
+        // El sol de Inti asomando por la esquina, con sus rayos
+        Item {
+            id: solFranja
+            x: parent.width - 52 - width / 2
+            y: 112 - height / 2
+            width: 330; height: 330
+            Canvas {
+                anchors.fill: parent
+                onPaint: {
+                    var c = getContext("2d"), m = width / 2
+                    c.reset()
+                    c.strokeStyle = Qt.rgba(1, 0.97, 0.88, 0.42)
+                    c.lineWidth = 1.6
+                    c.lineCap = "round"
+                    for (var i = 0; i < 28; ++i) {
+                        var a = 2 * Math.PI * i / 28, r1 = 70, r2 = (i % 2) ? 120 : 160
+                        c.beginPath()
+                        c.moveTo(m + r1 * Math.cos(a), m + r1 * Math.sin(a))
+                        c.lineTo(m + r2 * Math.cos(a), m + r2 * Math.sin(a))
+                        c.stroke()
+                    }
+                }
+            }
+            Rectangle {
+                anchors.centerIn: parent
+                width: 112; height: 112; radius: 56
+                color: Qt.rgba(1, 0.93, 0.74, 0.30)
+            }
+            Image {
+                anchors.centerIn: parent
+                width: 92; height: 92
+                source: "qrc:/icons/solaris-logo.png"
+                sourceSize: Qt.size(184, 184)
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                mipmap: true
+            }
+        }
 
-            PowerButton {
-                kind: "lock"
-                iconColor: titanTheme.contentTextPrimary
-                baseColor: Qt.rgba(1, 1, 1, titanTheme.isDark ? 0.08 : 0.14)
-                hoverColor: Qt.rgba(1, 1, 1, titanTheme.isDark ? 0.18 : 0.28)
-                onClicked: { shellBackend.closeLauncher(); shellBackend.lockScreen() }
+        Column {
+            id: saludo
+            x: 28
+            y: 196
+            width: parent.width - 48
+            spacing: 2
+            Text {
+                text: {
+                    var h = reloj.ahora.getHours()
+                    return (h >= 5 && h < 12 ? qsTr("Buenos días") : h >= 12 && h < 20 ? qsTr("Buenas tardes") : qsTr("Buenas noches"))
+                           + (launcher.nombre !== "" ? "," : "")
+                }
+                color: "#fffaf0"
+                font.pixelSize: 21
             }
-            PowerButton {
-                kind: "sleep"
-                iconColor: titanTheme.contentTextPrimary
-                baseColor: Qt.rgba(1, 1, 1, titanTheme.isDark ? 0.08 : 0.14)
-                hoverColor: Qt.rgba(1, 1, 1, titanTheme.isDark ? 0.18 : 0.28)
-                onClicked: { shellBackend.closeLauncher(); shellBackend.suspend() }
+            Text {
+                width: parent.width
+                visible: launcher.nombre !== ""
+                text: launcher.nombre
+                color: "#ffffff"
+                font.pixelSize: 29
+                font.weight: Font.Bold
+                elide: Text.ElideRight
             }
-            PowerButton {
-                kind: "reboot"
-                iconColor: titanTheme.contentTextPrimary
-                baseColor: Qt.rgba(1, 1, 1, titanTheme.isDark ? 0.08 : 0.14)
-                hoverColor: Qt.rgba(1, 1, 1, titanTheme.isDark ? 0.18 : 0.28)
-                onClicked: launcher.pendingPower = "reboot"
+            Item { width: 1; height: 14 }
+            Text {
+                text: { var t = Qt.locale("es_ES").toString(reloj.ahora, "dddd, d 'de' MMMM"); return t.charAt(0).toUpperCase() + t.slice(1) }
+                color: Qt.rgba(1, 0.98, 0.94, 0.92)
+                font.pixelSize: 13
             }
-            PowerButton {
-                kind: "power"
-                iconColor: "#ff6b63"
-                baseColor: Qt.rgba(1, 0.27, 0.23, 0.18)
-                hoverColor: Qt.rgba(1, 0.27, 0.23, 0.34)
-                onClicked: launcher.pendingPower = "poweroff"
+            Text {
+                text: Qt.formatTime(reloj.ahora, "HH:mm")
+                color: Qt.rgba(1, 0.98, 0.94, 0.92)
+                font.pixelSize: 13
             }
+        }
+
+        Column {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.margins: 22
+            spacing: 9
+            FilaEnergia { kind: "lock"; texto: qsTr("Bloquear"); onClicked: { shellBackend.closeLauncher(); shellBackend.lockScreen() } }
+            FilaEnergia { kind: "sleep"; texto: qsTr("Suspender"); onClicked: { shellBackend.closeLauncher(); shellBackend.suspend() } }
+            FilaEnergia { kind: "reboot"; texto: qsTr("Reiniciar"); onClicked: launcher.pendingPower = "reboot" }
+            Item { width: 1; height: 14 }
+            FilaEnergia { kind: "power"; texto: qsTr("Apagar"); principal: true; onClicked: launcher.pendingPower = "poweroff" }
         }
     }
 
