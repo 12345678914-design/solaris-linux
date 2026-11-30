@@ -6,12 +6,12 @@
 # cae, la sesion NO se desbloquea; la pantalla se queda negra y se puede
 # volver a lanzar desde otra terminal (Ctrl+Alt+F2: titan-bloquear).
 #
-# El fondo es el fondo de escritorio actual, oscurecido; reloj grande, foto y
-# nombre del usuario, campo de contrasena y botones de suspender, reiniciar y
-# apagar. Estilo y disposicion: /usr/share/titan/gtklock/.
-# Debajo del reloj, la musica y las notificaciones de este usuario (modulo
-# titan-avisos, apps/titan-avisos-bloqueo): las que no caben hasta el perfil se
-# acoplan en iconos. Las lee de su XDG_RUNTIME_DIR, asi que otro usuario no
+# Diseno «Tarjeta de cristal»: el fondo de escritorio actual, oscurecido; la
+# hora arriba a la izquierda, la cuenta en una tarjeta de cristal en el centro,
+# suspender/reiniciar/apagar arriba a la derecha, la musica abajo a la
+# izquierda y las notificaciones de este usuario abajo a la derecha (modulo
+# titan-avisos, apps/titan-avisos-bloqueo); las que no caben se acoplan en
+# iconos. Estilo y disposicion: /usr/share/titan/gtklock/. Las lee de su XDG_RUNTIME_DIR, asi que otro usuario no
 # las ve; Ajustes > Notificaciones decide si se ensena todo, sin contenido o nada.
 #
 #   titan-bloquear            bloquea (no hace nada si ya esta bloqueada)
@@ -50,14 +50,17 @@ printf '%s' "$acento" | grep -Eq '^#[0-9a-fA-F]{6}$' || acento=""
 
 umask 077
 
-# Boton "Cambiar de usuario" (powerbar): solo con la pantalla de inicio de
-# Inti (greetd) y si hay mas de una cuenta de persona en el equipo.
+# «Cambiar de usuario» en la tarjeta: solo con la pantalla de inicio de Inti
+# (greetd) y si hay mas de una cuenta de persona en el equipo. El modulo solo
+# lanza la orden fija /usr/local/bin/titan-cambiar-usuario.
 config="$dir_runtime/titan-bloqueo.ini"
 cp "$base/config.ini" "$config"
+TITAN_BLOQUEO_CAMBIAR=0
 personas=$(getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 && $7 !~ /(nologin|false)$/' | wc -l)
 if [ "$personas" -gt 1 ] && systemctl is-active -q greetd.service 2>/dev/null; then
-    sed -i 's|^\[powerbar\]$|&\nuserswitch-command=/usr/local/bin/titan-cambiar-usuario|' "$config"
+    TITAN_BLOQUEO_CAMBIAR=1
 fi
+export TITAN_BLOQUEO_CAMBIAR
 
 {
     cat "$base/estilo.css"

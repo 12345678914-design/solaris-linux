@@ -3,48 +3,62 @@
   Inti OS - disposicion de la pantalla de bloqueo (gtklock 5).
   Basada en res/gtklock.ui de gtklock (GPL-3.0). Los id de los objetos son los
   que gtklock y sus modulos buscan: no se pueden renombrar.
-  Arriba: fecha y hora grandes (como macOS). Abajo: foto y nombre del usuario
-  (los pone userinfo-module dentro de info-box) y el campo de contrasena.
+  Diseno «Tarjeta de cristal» (disenos/pantalla-bloqueo/03-tarjeta-cristal.png):
+  hora y fecha arriba a la izquierda; en el centro una tarjeta de cristal con
+  la foto y el nombre (userinfo-module, en info-box), «Bloqueado» y el campo
+  de contrasena. Musica abajo a la izquierda (playerctl, config.ini), avisos
+  abajo a la derecha y energia arriba a la derecha (titan-avisos-module).
 -->
 <interface>
   <object class="GtkBox" id="window-box">
     <property name="name">window-box</property>
-    <property name="margin-top">64</property>
-    <property name="margin-bottom">120</property>
-    <property name="halign">center</property>
+    <property name="margin-top">44</property>
+    <property name="margin-bottom">150</property>
+    <property name="halign">fill</property>
     <property name="valign">fill</property>
     <property name="orientation">vertical</property>
     <property name="spacing">0</property>
     <child>
       <object class="GtkBox" id="time-box">
         <property name="name">time-box</property>
-        <property name="halign">center</property>
+        <property name="halign">start</property>
+        <property name="margin-start">64</property>
         <property name="orientation">vertical</property>
-        <child>
-          <object class="GtkLabel" id="date-label">
-            <property name="name">date-label</property>
-            <property name="halign">center</property>
-          </object>
-        </child>
         <child>
           <object class="GtkLabel" id="clock-label">
             <property name="name">clock-label</property>
-            <property name="halign">center</property>
+            <property name="halign">start</property>
+          </object>
+        </child>
+        <child>
+          <object class="GtkLabel" id="date-label">
+            <property name="name">date-label</property>
+            <property name="halign">start</property>
           </object>
         </child>
       </object>
     </child>
     <child>
-      <object class="GtkBox" id="espacio">
+      <object class="GtkBox" id="tarjeta">
+        <property name="name">tarjeta</property>
         <property name="vexpand">1</property>
-      </object>
-    </child>
+        <property name="halign">center</property>
+        <property name="valign">center</property>
+        <property name="orientation">vertical</property>
+        <property name="spacing">0</property>
     <child>
       <object class="GtkBox" id="info-box">
         <property name="name">info-box</property>
         <property name="halign">center</property>
         <property name="orientation">vertical</property>
         <property name="spacing">6</property>
+      </object>
+    </child>
+    <child>
+      <object class="GtkLabel" id="estado">
+        <property name="name">estado</property>
+        <property name="label">Bloqueado</property>
+        <property name="halign">center</property>
       </object>
     </child>
     <child>
@@ -60,11 +74,11 @@
             <child>
               <object class="GtkEntry" id="input-field">
                 <property name="name">input-field</property>
-                <property name="width-request">240</property>
+                <property name="width-request">250</property>
                 <property name="visibility">0</property>
                 <property name="caps-lock-warning">0</property>
                 <property name="input-purpose">password</property>
-                <property name="placeholder-text">Introduce la contraseña</property>
+                <property name="placeholder-text">Contraseña</property>
                 <property name="secondary-icon-name">view-reveal-symbolic</property>
                 <signal name="icon-release" handler="window_pw_toggle_vis"/>
                 <signal name="activate" handler="window_pw_check"/>
@@ -148,6 +162,8 @@
             </child>
           </object>
         </child>
+      </object>
+    </child>
       </object>
     </child>
   </object>

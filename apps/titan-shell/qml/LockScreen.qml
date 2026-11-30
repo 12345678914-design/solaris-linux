@@ -10,6 +10,7 @@ import QtQuick.Controls 2.15
 // se pinta aqui mismo), asi que bloquear no deja leer nada del escritorio.
 Item {
     id: lockScreenRoot
+    TitanTheme { id: titanTheme }
     anchors.fill: parent
 
     property bool isUnlocking: false
@@ -163,43 +164,37 @@ Item {
         }
     }
 
-    // ── 2. CABECERA: candado, fecha y hora grande ──────────────────────────
+    // Diseño «Tarjeta de cristal» (el mismo que gtklock en el sistema instalado):
+    // hora arriba a la izquierda, energía arriba a la derecha, la cuenta en una
+    // tarjeta en el centro, avisos abajo a la derecha y cuentas abajo a la izquierda.
+
+    // ── 2. ARRIBA A LA IZQUIERDA: hora y fecha ─────────────────────────────
     Column {
         id: cabecera
         anchors.top: parent.top
-        anchors.topMargin: parent.height * 0.07
-        anchors.horizontalCenter: parent.horizontalCenter
-        spacing: 2
-
-        Image {
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: 20; height: 20
-            source: "qrc:/icons/simbolos/candado.svg"
-            sourceSize: Qt.size(40, 40)
-            opacity: 0.9
-        }
-
-        Item { width: 1; height: 8 }
+        anchors.left: parent.left
+        anchors.topMargin: 44
+        anchors.leftMargin: 64
+        spacing: -4
 
         Text {
-            id: dateText
-            anchors.horizontalCenter: parent.horizontalCenter
+            id: timeText
             color: "#ffffff"
-            opacity: 0.92
-            font.pixelSize: 21
-            font.weight: Font.DemiBold
+            opacity: 0.97
+            font.pixelSize: Math.round(Math.min(lockScreenRoot.height * 0.11, 88))
+            font.weight: Font.Bold
+            font.letterSpacing: -2
             style: Text.Raised
             styleColor: Qt.rgba(0, 0, 0, 0.18)
         }
 
         Text {
-            id: timeText
-            anchors.horizontalCenter: parent.horizontalCenter
+            id: dateText
+            leftPadding: 4
             color: "#ffffff"
-            opacity: 0.96
-            font.pixelSize: Math.round(Math.min(lockScreenRoot.height * 0.16, 132))
-            font.weight: Font.Bold
-            font.letterSpacing: -2
+            opacity: 0.92
+            font.pixelSize: 19
+            font.weight: Font.Medium
             style: Text.Raised
             styleColor: Qt.rgba(0, 0, 0, 0.18)
         }
@@ -209,37 +204,48 @@ Item {
     // Si llegan hasta el perfil se acoplan en iconos. Son de quien bloqueó:
     // al cambiar de usuario (o abrir Usuarios y grupos) se ocultan.
     AvisosBloqueo {
-        anchors.top: cabecera.bottom
-        anchors.topMargin: 22
-        anchors.horizontalCenter: parent.horizontalCenter
-        width: Math.min(380, lockScreenRoot.width - 48)
-        alturaDisponible: profileCard.y - (cabecera.y + cabecera.height) - 22 - 24
+        anchors.right: parent.right
+        anchors.bottom: parent.bottom
+        anchors.margins: 36
+        width: Math.min(340, lockScreenRoot.width - 48)
+        alturaDisponible: lockScreenRoot.height * 0.4 - 36
         oculto: lockScreenRoot.panelUsuarios || lockScreenRoot.confirmarCambio
     }
 
-    // ── 3. ABAJO EN EL CENTRO: cuenta y contraseña (como macOS) ────────────
-    Item {
+    // ── 3. EN EL CENTRO: la tarjeta de cristal con la cuenta ───────────────
+    Rectangle {
         id: profileCard
-        width: 300
-        height: 190
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: Math.max(110, parent.height * 0.13)
+        width: 320
+        height: columnaCuenta.implicitHeight + 52
+        y: (parent.height - height) / 2 + 20
+        radius: 24
+        color: Qt.rgba(0.09, 0.10, 0.13, 0.46)
+        border.color: Qt.rgba(1, 1, 1, 0.22)
+        border.width: 1
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: Qt.rgba(0.20, 0.21, 0.25, 0.52) }
+            GradientStop { position: 1.0; color: Qt.rgba(0.08, 0.09, 0.12, 0.46) }
+        }
 
         property real shakeOffset: 0
         x: (parent.width - width) / 2 + shakeOffset
 
         Column {
-            anchors.fill: parent
+            id: columnaCuenta
+            anchors.top: parent.top
+            anchors.topMargin: 28
+            anchors.left: parent.left
+            anchors.right: parent.right
             spacing: 10
 
             // Avatar con monograma, borde de cristal
             Rectangle {
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: 72
-                height: 72
-                radius: 36
-                border.color: Qt.rgba(1, 1, 1, 0.55)
-                border.width: 2
+                width: 80
+                height: 80
+                radius: 40
+                border.color: titanTheme.accent
+                border.width: 3
                 gradient: Gradient {
                     GradientStop { position: 0.0; color: "#5aa9ff" }
                     GradientStop { position: 1.0; color: "#0a5bd6" }
@@ -258,19 +264,27 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: shellBackend.userDisplayName
                 color: "#ffffff"
-                font.pixelSize: 16
-                font.weight: Font.DemiBold
+                font.pixelSize: 19
+                font.weight: Font.Bold
                 style: Text.Raised
                 styleColor: Qt.rgba(0, 0, 0, 0.25)
+            }
+
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                topPadding: -8
+                text: "Bloqueado"
+                color: Qt.rgba(1, 1, 1, 0.65)
+                font.pixelSize: 12
             }
 
             // Campo de contraseña: píldora de cristal
             Cristal {
                 id: passFieldContainer
                 anchors.horizontalCenter: parent.horizontalCenter
-                width: 220
+                width: 250
                 height: 36
-                radius: 18
+                radius: 12
                 // Cristal oscuro: se lee igual sobre fondos claros y oscuros
                 color: Qt.rgba(0, 0, 0, passInput.activeFocus ? 0.30 : 0.22)
                 border.color: hasError ? "#ff6961" : Qt.rgba(1, 1, 1, passInput.activeFocus ? 0.55 : 0.32)
@@ -284,7 +298,7 @@ Item {
                     anchors.rightMargin: 4
                     anchors.verticalCenter: parent.verticalCenter
                     echoMode: TextInput.Password
-                    placeholderText: "Introduce la contraseña"
+                    placeholderText: "Contraseña"
                     color: "#ffffff"
                     placeholderTextColor: Qt.rgba(1, 1, 1, 0.70)
                     font.pixelSize: 13
@@ -336,6 +350,32 @@ Item {
                 style: Text.Raised
                 styleColor: Qt.rgba(0, 0, 0, 0.3)
             }
+
+            Rectangle {
+                visible: shellBackend.canSwitchUser
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: textoCambio.implicitWidth + 24
+                height: 26
+                radius: 13
+                color: zonaCambio.containsMouse || lockScreenRoot.confirmarCambio ? Qt.rgba(1, 1, 1, 0.14) : "transparent"
+                Text {
+                    id: textoCambio
+                    anchors.centerIn: parent
+                    text: lockScreenRoot.confirmarCambio ? "Se cerrarán tus apps · pulsa otra vez" : "Cambiar de usuario"
+                    color: lockScreenRoot.confirmarCambio ? "#ffd479" : Qt.rgba(1, 1, 1, 0.85)
+                    font.pixelSize: 12
+                }
+                MouseArea {
+                    id: zonaCambio
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        if (lockScreenRoot.confirmarCambio) shellBackend.switchUser()
+                        else { lockScreenRoot.confirmarCambio = true; confirmarTimer.restart() }
+                    }
+                }
+            }
         }
     }
 
@@ -351,23 +391,12 @@ Item {
         NumberAnimation { target: profileCard; property: "shakeOffset"; to: 0; duration: 30; easing.type: Easing.OutQuad }
     }
 
-    // ── 4. ABAJO A LA IZQUIERDA: cuentas ───────────────────────────────────
+    // ── 4. ABAJO A LA IZQUIERDA: gestión de cuentas ───────────────────────────────────
     Row {
         anchors.left: parent.left
         anchors.bottom: parent.bottom
         anchors.margins: 28
         spacing: 10
-
-        BotonPildora {
-            visible: shellBackend.canSwitchUser
-            icono: "qrc:/icons/simbolos/usuario.svg"
-            texto: lockScreenRoot.confirmarCambio ? "Se cerrarán tus apps · pulsa otra vez" : "Cambiar de usuario"
-            aviso: lockScreenRoot.confirmarCambio
-            onPulsado: {
-                if (lockScreenRoot.confirmarCambio) shellBackend.switchUser()
-                else { lockScreenRoot.confirmarCambio = true; confirmarTimer.restart() }
-            }
-        }
 
         BotonPildora {
             visible: !shellBackend.isLiveSystem && usuarios.gestionDisponible
@@ -383,12 +412,12 @@ Item {
         onTriggered: lockScreenRoot.confirmarCambio = false
     }
 
-    // ── 5. ABAJO A LA DERECHA: energía ─────────────────────────────────────
+    // ── 5. ARRIBA A LA DERECHA: energía ────────────────────────────────────
     Row {
         anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        anchors.rightMargin: 24
-        anchors.bottomMargin: 18
+        anchors.top: parent.top
+        anchors.rightMargin: 30
+        anchors.topMargin: 30
         spacing: 6
 
         BotonRedondo { icono: "qrc:/icons/simbolos/reposo.svg"; texto: "Reposo"; onPulsado: shellBackend.suspend() }

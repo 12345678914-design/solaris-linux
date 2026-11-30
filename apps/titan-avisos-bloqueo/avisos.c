@@ -2,10 +2,13 @@
 //
 // titan-shell escribe los avisos en $XDG_RUNTIME_DIR/titan-avisos-bloqueo
 // (formato GKeyFile, solo los que permite Ajustes > Notificaciones > En la
-// pantalla de bloqueo). Este modulo los pinta debajo del reloj y de la musica
-// (playerctl-module), como Android: tarjetas con icono, app, hora, titulo y
-// texto. Si llegan hasta la foto del perfil, las que no caben se acoplan en
-// una fila de iconos.
+// pantalla de bloqueo). Diseno «Tarjeta de cristal»: tarjetas con icono, app,
+// hora, titulo y texto abajo a la derecha (la musica va abajo a la izquierda);
+// si no caben, las que sobran se acoplan en una fila de iconos.
+// Ademas coloca la pieza de los otros modulos que gtklock no deja mover:
+// los botones de energia (powerbar) arriba a la derecha y, si titan-bloquear
+// lo pide (TITAN_BLOQUEO_CAMBIAR=1), «Cambiar de usuario» dentro de la
+// tarjeta de la cuenta.
 //
 // El fichero esta en la carpeta de ejecucion del usuario (solo el puede
 // leerla y se borra al cerrar su sesion): al cambiar de usuario nadie ve estos
@@ -25,8 +28,10 @@ const guint module_minor_version = 0;
 #define ALTO_TARJETA 66
 #define HUECO 8
 #define ALTO_REPISA 44
-#define MARGEN_ARRIBA 22
-#define MARGEN_PERFIL 24
+#define MARGEN_BORDE 36
+#ifndef CAMBIAR_USUARIO
+#define CAMBIAR_USUARIO "/usr/local/bin/titan-cambiar-usuario"
+#endif
 #define MAX_ICONOS 8
 
 struct aviso {
@@ -192,14 +197,14 @@ static GtkWidget *repisa(guint desde) {
 	return r;
 }
 
-// Cuantas tarjetas enteras caben entre el reloj (con la musica) y el perfil.
+// Cuantas tarjetas enteras caben en la esquina: hasta algo menos de la mitad
+// de la pantalla, para no llegar a la altura de la tarjeta de la cuenta.
 static int caben(struct Window *w) {
-	GtkAllocation reloj, perfil;
-	gtk_widget_get_allocation(w->time_box, &reloj);
-	gtk_widget_get_allocation(w->info_box, &perfil);
+	GtkAllocation pantalla;
+	gtk_widget_get_allocation(w->overlay, &pantalla);
 	int total = (int)avisos->len;
-	if(perfil.height <= 1) return 0; // aun sin colocar: se rehace al colocarse
-	int libre = perfil.y - (reloj.y + reloj.height) - MARGEN_ARRIBA - MARGEN_PERFIL;
+	if(pantalla.height <= 1) return 0; // aun sin colocar: se rehace al colocarse
+	int libre = pantalla.height * 2 / 5 - MARGEN_BORDE;
 	if(total * (ALTO_TARJETA + HUECO) <= libre) return total;
 	int n = (libre - ALTO_REPISA) / (ALTO_TARJETA + HUECO);
 	return CLAMP(n, 0, total);
@@ -230,21 +235,47 @@ static gboolean construir_luego(gpointer p) {
 	return G_SOURCE_REMOVE;
 }
 
-// La musica (playerctl-module, position=under-clock) se pone en info-box,
-// que en el diseno de Inti OS esta abajo con el perfil. Como en Android va
-// debajo del reloj y encima de las notificaciones: se pasa a time-box.
-static gboolean mover_musica(struct Window *w) {
-	GtkWidget *musica = NULL;
-	GList *hijos = gtk_container_get_children(GTK_CONTAINER(w->info_box));
-	for(GList *h = hijos; h; h = h->next)
-		if(g_strcmp0(gtk_widget_get_name(GTK_WIDGET(h->data)), "playerctl-revealer") == 0) musica = h->data;
+// Los botones de energia (powerbar-module) van abajo en el centro y no tienen
+// opcion de posicion: se llevan arriba a la derecha, como en el diseno.
+static void colocar_energia(struct Window *w) {
+	GList *hijos = gtk_container_get_children(GTK_CONTAINER(w->overlay));
+	for(GList *h = hijos; h; h = h->next) {
+		GtkWidget *x = h->data;
+		if(g_strcmp0(gtk_widget_get_name(x), "powerbar-revealer") != 0) continue;
+		gtk_widget_set_halign(x, GTK_ALIGN_END);
+		gtk_widget_set_valign(x, GTK_ALIGN_START);
+		// Orden del diseno: suspender, reiniciar, apagar (de izquierda a
+		// derecha); el modulo los pone al reves. Se da la vuelta una vez.
+		GtkWidget *caja = gtk_bin_get_child(GTK_BIN(x));
+		if(GTK_IS_BOX(caja) && !g_object_get_data(G_OBJECT(caja), "titan-ordenada")) {
+			GList *botones = gtk_container_get_children(GTK_CONTAINER(caja));
+			for(GList *b = botones; b; b = b->next) gtk_box_reorder_child(GTK_BOX(caja), b->data, 0);
+			g_list_free(botones);
+			g_object_set_data(G_OBJECT(caja), "titan-ordenada", GINT_TO_POINTER(1));
+		}
+	}
 	g_list_free(hijos);
-	if(!musica) return FALSE;
-	g_object_ref(musica);
-	gtk_container_remove(GTK_CONTAINER(w->info_box), musica);
-	gtk_container_add(GTK_CONTAINER(w->time_box), musica);
-	g_object_unref(musica);
-	return TRUE;
+}
+
+static void cambiar_usuario(GtkButton *b, gpointer p) {
+	const char *argv[] = { CAMBIAR_USUARIO, NULL };
+	g_spawn_async(NULL, (char **)argv, NULL, G_SPAWN_DEFAULT, NULL, NULL, NULL, NULL);
+}
+
+// Enlace «Cambiar de usuario» al pie de la tarjeta (la caja padre de
+// info-box). Solo con la orden fija de Inti OS, nunca una que venga de fuera.
+static void poner_cambiar_usuario(struct Window *w) {
+	if(g_strcmp0(g_getenv("TITAN_BLOQUEO_CAMBIAR"), "1") != 0) return;
+	if(!g_file_test(CAMBIAR_USUARIO, G_FILE_TEST_IS_EXECUTABLE)) return;
+	GtkWidget *tarjeta = gtk_widget_get_parent(w->info_box);
+	if(!GTK_IS_BOX(tarjeta)) return;
+	GtkWidget *b = gtk_button_new_with_label("Cambiar de usuario");
+	gtk_widget_set_name(b, "titan-cambiar-usuario");
+	gtk_button_set_relief(GTK_BUTTON(b), GTK_RELIEF_NONE);
+	gtk_widget_set_halign(b, GTK_ALIGN_CENTER);
+	gtk_widget_set_can_focus(b, FALSE); // el foco se queda en la contrasena
+	g_signal_connect(b, "clicked", G_CALLBACK(cambiar_usuario), NULL);
+	gtk_box_pack_end(GTK_BOX(tarjeta), b, FALSE, FALSE, 0);
 }
 
 // Al cambiar el tamano (otra pantalla, la musica aparece...) se recalcula.
@@ -252,7 +283,7 @@ static void al_colocar(GtkWidget *widget, GdkRectangle *r, gpointer p) {
 	struct Window *w = p;
 	struct datos *d = DATOS(w);
 	if(!d || d->pendiente || !avisos) return;
-	if(mover_musica(w) || caben(w) != d->mostradas) d->pendiente = g_idle_add(construir_luego, w);
+	if(caben(w) != d->mostradas) d->pendiente = g_idle_add(construir_luego, w);
 }
 
 static void reconstruir_todas(void) {
@@ -298,29 +329,29 @@ void on_window_create(struct GtkLock *gtklock, struct Window *w) {
 	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(d->rollo), GTK_POLICY_NEVER, GTK_POLICY_EXTERNAL);
 	gtk_scrolled_window_set_propagate_natural_height(GTK_SCROLLED_WINDOW(d->rollo), TRUE);
 	gtk_scrolled_window_set_propagate_natural_width(GTK_SCROLLED_WINDOW(d->rollo), TRUE);
-	gtk_widget_set_halign(d->rollo, GTK_ALIGN_CENTER);
-	gtk_widget_set_valign(d->rollo, GTK_ALIGN_START);
-	gtk_widget_set_margin_top(d->rollo, MARGEN_ARRIBA);
+	gtk_widget_set_halign(d->rollo, GTK_ALIGN_END);
+	gtk_widget_set_valign(d->rollo, GTK_ALIGN_END);
+	gtk_widget_set_margin_end(d->rollo, MARGEN_BORDE);
+	gtk_widget_set_margin_bottom(d->rollo, MARGEN_BORDE);
 	gtk_widget_set_no_show_all(d->rollo, TRUE);
 
 	d->caja = gtk_box_new(GTK_ORIENTATION_VERTICAL, HUECO);
 	gtk_widget_set_name(d->caja, "titan-avisos");
 	gtk_container_add(GTK_CONTAINER(d->rollo), d->caja);
 
-	gtk_container_add(GTK_CONTAINER(w->window_box), d->rollo);
-	// Justo debajo del reloj (y de la musica, que va dentro de time-box)
-	gtk_box_reorder_child(GTK_BOX(w->window_box), d->rollo, 1);
+	// Abajo a la derecha, encima del fondo (la musica va a la izquierda)
+	gtk_overlay_add_overlay(GTK_OVERLAY(w->overlay), d->rollo);
+	gtk_overlay_set_overlay_pass_through(GTK_OVERLAY(w->overlay), d->rollo, TRUE);
 
 	g_signal_connect(w->window_box, "size-allocate", G_CALLBACK(al_colocar), w);
-	mover_musica(w);
+	colocar_energia(w);
+	poner_cambiar_usuario(w);
 	construir(w);
 }
 
-// playerctl-module rehace su caja al cambiar el foco de pantalla; este modulo
-// se carga despues, asi que aqui ya esta hecha y se puede mover.
 void on_focus_change(struct GtkLock *gtklock, struct Window *w, struct Window *antes) {
 	if(DATOS(w)) {
-		mover_musica(w);
+		colocar_energia(w);
 		construir(w);
 	}
 }
