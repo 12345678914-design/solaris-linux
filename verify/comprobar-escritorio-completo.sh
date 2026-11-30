@@ -637,7 +637,7 @@ contiene apps/titan-shell/src/LauncherBackend.cpp 'buscarEnCasa' "Buscador del m
 contiene apps/titan-shell/qml/Launcher.qml 'otrosResultados' "Buscador del menú de inicio: muestra ajustes y archivos"
 contiene apps/titan-shell/qml/Launcher.qml 'id: franja' "Menú Amanecer: franja cálida con sol, saludo y energía"
 contiene apps/titan-shell/qml/Launcher.qml 'Seguir donde lo dejaste' "Menú Amanecer: «Seguir donde lo dejaste»"
-contiene apps/titan-shell/src/LauncherBackend.cpp 'recently-used.xbel' "Menú Amanecer: recientes del historial local (sin registrar nada nuevo)"
+contiene apps/titan-shell/src/LauncherBackend.cpp 'titan::archivosRecientes' "Menú Amanecer: recientes del historial local (sin registrar nada nuevo)"
 contiene apps/titan-settings/src/Predeterminadas.cpp 'Default Applications' "Ajustes: aplicaciones predeterminadas (mimeapps.list de la persona)"
 contiene apps/titan-settings/src/SettingsBackend.cpp 'Aplicaciones predeterminadas' "Ajustes: página de aplicaciones predeterminadas en la barra"
 contiene apps/titan-shell/src/DesktopBackend.cpp 'abrirConElegida' "Escritorio: respeta la app predeterminada elegida"
