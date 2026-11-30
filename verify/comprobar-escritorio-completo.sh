@@ -656,7 +656,7 @@ contiene iso/titan/airootfs/etc/skel/.config/wayfire.ini '^key_toggle_maximized 
 contiene apps/titan-settings/src/Sistema.cpp 'titan-polkit' "Mosaico: la ventana de contraseña siempre flota"
 contiene apps/titan-settings/qml/VentanasView.qml 'sistema.setMosaico' "Mosaico: interruptor en Ajustes > Ventanas"
 contiene apps/titan-shell/qml/Shell.qml 'objectName: "esquinaWindow"' "Barra: esquina inferior derecha abre los escritorios"
-contiene apps/titan-shell/qml/Shell.qml 'duration: 2500' "Barra: la esquina espera 2,5 s"
+contiene apps/titan-shell/qml/Shell.qml 'duration: 2000' "Barra: la esquina espera 2 s"
 no_contiene apps/titan-shell/qml/TopBar.qml 'hotCornerWorkspaces' "Barra: sin esquina superior derecha"
 contiene apps/titan-shell/qml/TopBar.qml 'windowTracker.mostrarEscritorio' "Barra: botón Mostrar el escritorio junto a la campana"
 contiene apps/titan-shell/qml/TopBar.qml 'shellBackend.toggleCalendario' "Barra: la fecha abre el calendario"

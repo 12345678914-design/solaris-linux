@@ -415,7 +415,7 @@ QtObject {
         }
     }
 
-    // Esquina inferior derecha: dejar el ratón 2,5 s abre los escritorios.
+    // Esquina inferior derecha: dejar el ratón 2 s abre los escritorios.
     // Un cuarto de círculo crece mientras tanto, para que se vea que va a pasar.
     property var esquinaWin: Window {
         objectName: "esquinaWindow"
@@ -437,7 +437,7 @@ QtObject {
             NumberAnimation {
                 id: animEsquina
                 target: zonaEsquina; property: "progreso"
-                from: 0; to: 1; duration: 2500
+                from: 0; to: 1; duration: 2000
                 onFinished: if (zonaEsquina.containsMouse) {
                     zonaEsquina.progreso = 0
                     shellBackend.workspacesVisible = true
