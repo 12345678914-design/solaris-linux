@@ -365,8 +365,8 @@ install -d -m 0750 -o titan -g titan /run/media/titan
 rm -f /etc/motd
 
 # Animacion de arranque, apagado y reinicio (en el USB y en el sistema
-# instalado): tema "titan", el sol de Inti y un circulo de puntos que gira como
-# en Windows, en vez de las lineas verdes de systemd. Parte del tema spinner de
+# instalado): tema "titan", diseno «Orbita»: el sol de Inti y cinco puntos
+# dorados que giran a su alrededor con el ritmo de los de Windows, en vez de las lineas verdes de systemd. Parte del tema spinner de
 # plymouth; los fotogramas salen de scripts/generar-animacion-arranque.py.
 # Va ANTES del initramfs: el gancho plymouth mete el tema dentro. El
 # instalador anade el gancho y 'splash' al sistema instalado.
@@ -384,39 +384,43 @@ if [[ -d /usr/share/plymouth/themes/spinner ]]; then
   cat > "$t/titan.plymouth" <<'PLY'
 [Plymouth Theme]
 Name=Inti OS
-Description=Arranque de Inti OS: el sol de Inti y un circulo de puntos que gira
+Description=Arranque de Inti OS: el sol de Inti y puntos dorados que giran a su alrededor
 ModuleName=two-step
 
 [two-step]
 Font=Inter 12
-TitleFont=Inter 16
+TitleFont=Inter Semi-Bold 20
+SubTitleFont=Inter 12
 ImageDir=/usr/share/plymouth/themes/titan
 DialogHorizontalAlignment=.5
 DialogVerticalAlignment=.62
 TitleHorizontalAlignment=.5
-TitleVerticalAlignment=.80
+TitleVerticalAlignment=.78
 HorizontalAlignment=.5
-VerticalAlignment=.70
+VerticalAlignment=.44
 WatermarkHorizontalAlignment=.5
-WatermarkVerticalAlignment=.40
+WatermarkVerticalAlignment=.44
 Transition=none
 TransitionDuration=0.0
-BackgroundStartColor=0x10121a
-BackgroundEndColor=0x10121a
+BackgroundStartColor=0x0b0c12
+BackgroundEndColor=0x0b0c12
 ProgressBarBackgroundColor=0x3a3f4b
 ProgressBarForegroundColor=0xf5b041
 MessageBelowAnimation=true
 
 [boot-up]
 UseEndAnimation=false
+Title=Inti OS
 
 [shutdown]
 UseEndAnimation=false
 Title=Apagando
+SubTitle=No apagues el equipo
 
 [reboot]
 UseEndAnimation=false
 Title=Reiniciando
+SubTitle=Volvemos enseguida
 
 [updates]
 SuppressMessages=true

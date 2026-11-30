@@ -682,7 +682,10 @@ contiene iso/titan/airootfs/etc/mkinitcpio.conf.d/archiso.conf 'kms plymouth' "A
 contiene iso/titan/grub/grub.cfg 'titanlinux.* quiet splash' "Arranque: sin líneas de systemd en el USB (quiet splash)"
 contiene iso/titan/airootfs/root/customize_airootfs.sh 'Title=Apagando' "Apagado y reinicio con la animación de carga"
 contiene iso/titan/airootfs/root/customize_airootfs.sh 'plymouth/themes/titan/throbber' "El initramfs del USB se rehace si no trae la animación"
-[ -f iso/titan/airootfs/usr/share/titan/plymouth/throbber-0060.png ] && ok "Animación: 60 fotogramas del círculo de puntos" || fallo "Faltan los fotogramas de la animación"
+[ -f iso/titan/airootfs/usr/share/titan/plymouth/throbber-0060.png ] && ok "Animación: 60 fotogramas de la órbita" || fallo "Faltan los fotogramas de la animación"
+_w=$(python3 -c "from PIL import Image;print(Image.open('iso/titan/airootfs/usr/share/titan/plymouth/watermark.png').size==Image.open('iso/titan/airootfs/usr/share/titan/plymouth/throbber-0001.png').size)" 2>/dev/null)
+[ "$_w" = True ] && ok "Órbita: el sol y los puntos miden igual (quedan centrados uno sobre otro)" || fallo "Órbita: watermark y throbber de distinto tamaño"
+contiene iso/titan/airootfs/root/customize_airootfs.sh 'SubTitle=No apagues el equipo' "Órbita: «No apagues el equipo» al apagar"
 contiene apps/titan-installer/qml/InstallerWindow.qml 'component Presentacion' "Instalador: diapositivas de Inti OS mientras instala"
 contiene apps/titan-shell/qml/BootSplash.qml 'width: 150' "Logo de Inti más grande al entrar"
 # titan-sin-3d: tarjeta con nodo de render pero que acaba en llvmpipe = sin aceleración
