@@ -9,6 +9,12 @@
 //
 // kitty no tiene '-e': antes se le pasaba tal cual y las apps de terminal
 // (htop, vim...) lanzadas desde el lanzador o el escritorio no se abrían.
+//
+// Sin aceleración gráfica (la sesión exporta LIBGL_ALWAYS_SOFTWARE=1: tarjeta
+// sin driver 3D, VM sin virgl, modo compatible) se abre foot en lugar de
+// kitty: kitty se dibuja con OpenGL, que ahí lo emula el procesador (lento y
+// gasta CPU), y foot se dibuja directamente sin tarjeta gráfica.
+// TITAN_TERMINAL=kitty|foot fuerza una de las dos.
 #include <QCoreApplication>
 #include <QDir>
 #include <QProcess>
@@ -106,8 +112,17 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    for (const char *nombre : {"kitty", "foot", "alacritty", "konsole", "xterm"}) {
-        const QString prog = QStandardPaths::findExecutable(QString::fromLatin1(nombre));
+    QStringList orden = {QStringLiteral("kitty"), QStringLiteral("foot"), QStringLiteral("alacritty"),
+                         QStringLiteral("konsole"), QStringLiteral("xterm")};
+    const QString forzada = qEnvironmentVariable("TITAN_TERMINAL");
+    if (!forzada.isEmpty() && orden.contains(forzada)) {
+        orden.removeAll(forzada);
+        orden.prepend(forzada);
+    } else if (qEnvironmentVariable("LIBGL_ALWAYS_SOFTWARE") == QStringLiteral("1")) {
+        orden.move(orden.indexOf(QStringLiteral("foot")), 0);
+    }
+    for (const QString &nombre : orden) {
+        const QString prog = QStandardPaths::findExecutable(nombre);
         if (prog.isEmpty())
             continue;
         const QString dir = p.directorio.isEmpty() ? QDir::currentPath() : p.directorio;

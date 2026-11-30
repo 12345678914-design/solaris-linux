@@ -51,7 +51,7 @@ ${cyan}  ██${reset}   ${blue}  ██${reset}   ${cyan}  ██${reset}  ${v
 ${cyan}█████${reset}   ${blue}█████${reset}   ${cyan}█████${reset}  ${violet}█   █${reset}  ${blue}█   █${reset}
 ${dim}      L I N U X${reset}
 ${bold}${TITAN_PRETTY_NAME}${reset}
-${dim}$(uname -sr)  |  en vivo: cambios descartados al apagar${reset}
+${dim}$(uname -sr)$( [ -d /run/archiso ] && printf "  |  en vivo: cambios descartados al apagar")${reset}
 
 BANNER
 }
@@ -76,7 +76,73 @@ alias lsblk='lsblk -f'
 alias ping='ping -c 5'
 alias please='sudo'
 
-if [ "$TITAN_SHELL_VISIBLE" = 1 ] && [ -z "${TITAN_BANNER_IMPRESO:-}" ]; then
+# --- orden no encontrada: decir qué paquete la trae -----------------------
+# Busca en la lista de paquetes de pkgfile, guardada en el equipo (la
+# actualiza pkgfile-update.timer desde los mismos espejos que pacman): no se
+# envía a ningún sitio lo que se escribe.
+command_not_found_handle() {
+  local orden="$1" paquetes=""
+  local gris=$'\033[38;2;150;156;170m' oro=$'\033[38;2;246;173;59m' fin=$'\033[0m'
+  if command -v pkgfile >/dev/null 2>&1; then
+    paquetes="$(pkgfile -b -- "$orden" 2>/dev/null)"
+  fi
+  if [ -n "$paquetes" ]; then
+    local n primero
+    n="$(printf '%s\n' "$paquetes" | wc -l)"
+    primero="$(printf '%s\n' "$paquetes" | head -n1)"
+    printf '«%s» no está instalado.\n' "$orden" >&2
+    if [ "$n" -eq 1 ]; then
+      printf 'Lo trae el paquete %s%s%s. Para instalarlo:\n' "$oro" "${primero#*/}" "$fin" >&2
+    else
+      printf 'Lo traen estos paquetes:\n' >&2
+      printf '%s\n' "$paquetes" | sed "s|^[^/]*/|    |" >&2
+      printf 'Para instalar el primero:\n' >&2
+    fi
+    printf '    %ssudo pacman -S %s%s\n' "$oro" "${primero#*/}" "$fin" >&2
+    printf '%so búscalo en la Tienda.%s\n' "$gris" "$fin" >&2
+  else
+    printf 'No existe la orden «%s». Revisa que esté bien escrita.\n' "$orden" >&2
+  fi
+  return 127
+}
+
+# --- terminal del escritorio: solo la versión de la terminal ----------------
+# En kitty o foot no se pinta la bienvenida de la consola: se dice qué
+# terminal es y su versión, en gris. La versión se guarda en ~/.cache para no
+# arrancar el programa cada vez (se renueva cuando se actualiza).
+_titan_version_terminal() {
+  local prog="$1" ruta cache version=""
+  ruta="$(command -v "$prog" 2>/dev/null)" || return 0
+  cache="${XDG_CACHE_HOME:-$HOME/.cache}/titan/version-$prog"
+  if [ -s "$cache" ] && [ "$cache" -nt "$ruta" ]; then
+    cat "$cache"
+    return 0
+  fi
+  case "$prog" in
+    kitty) version="$(kitty --version 2>/dev/null | awk '{print $1" "$2}')" ;;
+    foot)  version="$(foot --version 2>/dev/null | sed -n 's/^foot version: \([^ ]*\).*/foot \1/p')" ;;
+  esac
+  [ -n "$version" ] || return 0
+  mkdir -p "${cache%/*}" 2>/dev/null && printf '%s\n' "$version" > "$cache" 2>/dev/null
+  printf '%s\n' "$version"
+}
+
+case "${TERM:-}" in
+  xterm-kitty) TITAN_TERMINAL_GRAFICA=kitty ;;
+  foot|foot-*) TITAN_TERMINAL_GRAFICA=foot ;;
+  *)           TITAN_TERMINAL_GRAFICA= ;;
+esac
+
+if [ -n "$TITAN_TERMINAL_GRAFICA" ]; then
+  if [ -z "${TITAN_VERSION_IMPRESA:-}" ]; then
+    # Marca SIN exportar: evita la doble carga (perfil + .bashrc) en la misma
+    # shell, pero cada pestaña o ventana nueva vuelve a decirlo.
+    TITAN_VERSION_IMPRESA=1
+    _titan_v="$(_titan_version_terminal "$TITAN_TERMINAL_GRAFICA")"
+    [ -n "$_titan_v" ] && printf '\033[38;2;120;132;150m%s\033[0m\n' "$_titan_v"
+    unset _titan_v
+  fi
+elif [ "$TITAN_SHELL_VISIBLE" = 1 ] && [ -z "${TITAN_BANNER_IMPRESO:-}" ]; then
   # /etc/profile carga este fichero y despues ~/.bashrc lo vuelve a cargar en
   # la misma shell (para las shells que no son de login). Sin esta marca la
   # bienvenida sale dos veces seguidas. La marca se exporta para que tambien

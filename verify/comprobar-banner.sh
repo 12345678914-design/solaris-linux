@@ -28,7 +28,7 @@ comprobar() {
   local nombre="$1" tty="$2" con_tmux="$3" esperado="$4"
   local salida veces
 
-  salida="$(TITAN_TTY="${tty}" TITAN_TMUX="${con_tmux}" \
+  salida="$(TERM=linux TITAN_TTY="${tty}" TITAN_TMUX="${con_tmux}" \
             TITAN_PERFIL="${perfil}" \
     bash --norc -i -c '
       tty() { printf "%s\n" "$TITAN_TTY"; }

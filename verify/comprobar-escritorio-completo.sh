@@ -720,6 +720,25 @@ contiene iso/titan/airootfs/root/customize_airootfs.sh 'titan-grafica-nvidia.ser
 contiene apps/titan-settings/src/Dispositivos.cpp 'salidaSinEdid' "Pantallas: detecta monitores que no dicen su resolución (VGA, adaptadores)"
 contiene apps/titan-settings/qml/PantallasView.qml 'Tu pantalla no dice su resolución' "Pantallas: sin EDID ofrece 1920x1080 y las demás sin esconderlas"
 echo
+# --- Terminal (2026-11-29) ---------------------------------------------------
+contiene apps/titan-terminal/src/main.cpp 'LIBGL_ALWAYS_SOFTWARE' "Terminal: sin aceleración gráfica abre foot en vez de kitty"
+contiene iso/titan/packages.x86_64 '^foot$' "Terminal: foot va en la ISO"
+contiene iso/titan/airootfs/etc/xdg/foot/foot.ini '^background=1b1d24' "Terminal: foot con los colores de Inti"
+contiene iso/titan/airootfs/etc/xdg/kitty/kitty.conf '^map ctrl\+c +copy_or_interrupt' "Terminal: Ctrl+C copia si hay selección (como Windows)"
+contiene iso/titan/airootfs/etc/xdg/kitty/kitty.conf '^map ctrl\+v +paste_from_clipboard' "Terminal: Ctrl+V pega"
+contiene iso/titan/airootfs/etc/xdg/kitty/kitty.conf '^map ctrl\+t +new_tab_with_cwd' "Terminal: Ctrl+T abre pestaña"
+contiene iso/titan/airootfs/etc/xdg/kitty/kitty.conf 'titan-terminal-buscar' "Terminal: Ctrl+Mayús+F busca"
+no_contiene iso/titan/airootfs/etc/xdg/kitty/kitty.conf '^map ctrl\+w ' "Terminal: Ctrl+W sigue siendo de nano/bash"
+contiene iso/titan/profiledef.sh 'titan-terminal-buscar"\]="0:0:755"' "Terminal: el buscador es ejecutable en la ISO"
+contiene iso/titan/packages.x86_64 '^pkgfile$' "Terminal: pkgfile para «orden no encontrada»"
+contiene iso/titan/airootfs/root/customize_airootfs.sh 'pkgfile-update.timer' "Terminal: la lista de pkgfile se actualiza sola"
+no_contiene iso/titan/airootfs/etc/skel/.bashrc 'titan shell' "Terminal: sin el saludo viejo «titan shell»"
+_tt=$(mktemp -d); printf '#!/bin/sh\n[ "$3" = htop ] && echo extra/htop\nexit 0\n' > "$_tt/pkgfile"; chmod +x "$_tt/pkgfile"
+_sal=$(PATH="$_tt:$PATH" TERM=xterm-kitty bash --norc -i -c '. iso/titan/airootfs/etc/profile.d/10-titan.sh; htop' 2>&1)
+case "$_sal" in *"sudo pacman -S htop"*) ok "Terminal: «orden no encontrada» dice qué paquete instalar" ;; *) fallo "Terminal: «orden no encontrada» no sugiere el paquete" ;; esac
+case "$_sal" in *"L I N U X"*) fallo "Terminal: kitty aún pinta la bienvenida" ;; *) ok "Terminal: kitty no pinta la bienvenida (solo la versión)" ;; esac
+rm -rf "$_tt"
+
 echo -e "${AZUL}=== RESUMEN ===${SC}"
 echo "Correctas: ${exitos}   Avisos: ${avisos}   Fallos: ${fallos}"
 ((fallos == 0))

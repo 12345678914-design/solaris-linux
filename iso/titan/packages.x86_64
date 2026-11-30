@@ -87,6 +87,9 @@ less
 man-pages
 man-db
 bash-completion
+# pkgfile: al escribir una orden que no esta, la terminal dice que paquete
+# la trae (lista local; ver command_not_found_handle en 10-titan.sh)
+pkgfile
 htop
 
 # --- Titulos y herramientas de desarrollo ----------------------------------
@@ -205,6 +208,9 @@ xf86-video-ati
 xf86-video-intel
 xf86-video-nouveau
 kitty
+# foot: terminal sin OpenGL; titan-terminal la abre en equipos sin aceleracion
+# grafica (alli kitty iria por llvmpipe, lento). Ver /etc/xdg/foot/foot.ini.
+foot
 pcmanfm-qt
 ttf-dejavu
 # Fuentes del escritorio: Inter (interfaz, la mas cercana a SF de las libres)
