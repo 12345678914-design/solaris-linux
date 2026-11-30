@@ -20,6 +20,7 @@ public:
 
 signals:
     void inicioPulsado();
+    void centroPulsado();     // red, batería u hora: centro de control
 
 protected:
     void paintEvent(QPaintEvent *) override;

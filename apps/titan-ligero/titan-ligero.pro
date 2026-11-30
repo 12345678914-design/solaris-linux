@@ -33,6 +33,11 @@ SOURCES += \
     src/dock.cpp \
     src/emergente.cpp \
     src/menu.cpp \
+    src/sistema.cpp \
+    src/indicador.cpp \
+    src/avisos.cpp \
+    src/centro.cpp \
+    src/canal.cpp \
     ../titan-common/ThemeManager.cpp \
     ../titan-panel/src/tareas.cpp \
     ../titan-panel/src/wlr-foreign-toplevel-management-unstable-v1-protocol.c
@@ -46,6 +51,11 @@ HEADERS += \
     src/dock.h \
     src/emergente.h \
     src/menu.h \
+    src/sistema.h \
+    src/indicador.h \
+    src/avisos.h \
+    src/centro.h \
+    src/canal.h \
     ../titan-common/ThemeManager.h \
     ../titan-panel/src/tareas.h
 

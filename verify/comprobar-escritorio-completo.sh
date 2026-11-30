@@ -767,6 +767,10 @@ contiene iso/titan/airootfs/usr/local/bin/titan-sesion 'fallo 3 veces; se usa el
 contiene apps/titan-ligero/src/dock.cpp 'dock_pinned.json' "Ligero: el Dock comparte las apps fijadas con titan-shell"
 contiene apps/titan-ligero/src/fondo.cpp 'setScaledSize' "Ligero: la foto del fondo se lee ya a la medida de la pantalla"
 contiene apps/titan-ligero/src/menu.cpp 'Seguir donde lo dejaste' "Ligero: menú de inicio «Amanecer» (fase 2)"
+contiene apps/titan-ligero/src/avisos.cpp 'org.freedesktop.Notifications' "Ligero: servidor de notificaciones propio (fase 3)"
+contiene apps/titan-ligero/src/avisos.cpp 'titan-avisos-bloqueo' "Ligero: los avisos llegan también a la pantalla de bloqueo"
+contiene apps/titan-ligero/src/canal.cpp 'titan-shell-ipc-' "Ligero: escucha los mismos atajos que titan-shell (Super, volumen, brillo)"
+contiene apps/titan-ligero/src/centro.cpp 'No molestar' "Ligero: centro de control (Wi-Fi, modo oscuro, volumen, brillo)"
 contiene apps/titan-common/TitanRecientes.h 'recently-used.xbel' "Amanecer: recientes compartidos por titan-shell y titan-ligero"
 
 echo -e "${AZUL}=== RESUMEN ===${SC}"

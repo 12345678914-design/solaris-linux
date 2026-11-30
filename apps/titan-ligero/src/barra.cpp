@@ -204,8 +204,12 @@ void Barra::paintEvent(QPaintEvent *)
 
 void Barra::mousePressEvent(QMouseEvent *e)
 {
-    if (e->button() == Qt::LeftButton && m_zonaInicio.contains(e->position().toPoint()))
+    if (e->button() != Qt::LeftButton)
+        return;
+    if (m_zonaInicio.contains(e->position().toPoint()))
         emit inicioPulsado();
+    else if (e->position().x() > width() - 320)
+        emit centroPulsado();
 }
 
 void Barra::mouseMoveEvent(QMouseEvent *e)
