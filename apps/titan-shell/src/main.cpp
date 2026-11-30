@@ -689,10 +689,14 @@ int main(int argc, char *argv[])
             a |= LayerShellQt::Window::AnchorRight;
             // -1: tapa también la barra superior (en esta vista solo se ve
             // la hora, que pinta WorkspacesView); sin recolocar ventanas.
+            // Teclado exclusivo: en la Vista de tareas se escribe para buscar
+            // una ventana y las flechas eligen (tapa toda la pantalla).
             configurarCapa(win, LayerShellQt::Window::LayerOverlay, a, -1, QStringLiteral("titan-workspaces"),
-                           LayerShellQt::Window::KeyboardInteractivityOnDemand, false);
+                           LayerShellQt::Window::KeyboardInteractivityExclusive, false);
             QObject::connect(&shellBackend, &ShellBackend::workspacesVisibleChanged, win, [win, &shellBackend]() {
                 win->setVisible(shellBackend.workspacesVisible());
+                if (win->isVisible())
+                    win->requestActivate();
             });
         } else if (name == QStringLiteral("bootSplashWindow")) {
             LayerShellQt::Window::Anchors a = LayerShellQt::Window::AnchorTop;

@@ -158,6 +158,7 @@
     <keybind key="W-S-7"><action name="SendToDesktop" to="7" follow="no" /></keybind>
     <keybind key="W-S-8"><action name="SendToDesktop" to="8" follow="no" /></keybind>
     <keybind key="W-Up"><action name="Execute" command="titan-shell --toggle-workspaces" /></keybind>
+    <keybind key="W-Tab"><action name="Execute" command="titan-shell --toggle-workspaces" /></keybind>
     
     <!-- Tecla Mod / Super suelta (al pulsar y soltar): abre el menú de inicio / Launchpad -->
     <keybind key="Super_L" onRelease="yes">

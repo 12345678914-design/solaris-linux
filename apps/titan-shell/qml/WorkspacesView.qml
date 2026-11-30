@@ -1,4 +1,5 @@
 import QtQuick 2.15
+import QtQuick.Window
 
 // Vista de escritorios estilo GNOME (Actividades):
 //  - al abrir, el escritorio actual se encoge desde pantalla completa hasta
@@ -24,23 +25,47 @@ Item {
     readonly property real altoPantalla: Math.max(1, height)
     readonly property real proporcion: anchoPantalla / altoPantalla
 
-    // Tira de miniaturas
-    readonly property real altoMini: Math.round(Math.max(64, Math.min(116, altoPantalla * 0.11)))
+    // Tira de escritorios (con su nombre debajo)
+    readonly property real altoMini: Math.round(Math.max(60, Math.min(112, altoPantalla * 0.105)))
     readonly property real anchoMini: Math.round(altoMini * proporcion)
     readonly property real yTira: 26
+    readonly property real altoBanda: yTira + altoMini + 40
 
-    // Escritorio central
-    readonly property real yCentral: yTira + altoMini + 34
-    readonly property real altoCentral: {
-        var alto = altoPantalla - yCentral - 56
-        return Math.max(120, Math.min(alto, anchoPantalla * 0.78 / proporcion))
-    }
-    readonly property real anchoCentral: altoCentral * proporcion
+    // Zona de las ventanas: entre la banda (y su rótulo) y el buscador
+    readonly property real yCentral: altoBanda + 56
+    readonly property real altoCentral: Math.max(120, altoPantalla - yCentral - 86)
+    readonly property real anchoCentral: Math.min(anchoPantalla - 120, altoCentral * proporcion * 1.25)
     readonly property real escalaInicial: altoPantalla / altoCentral
 
     readonly property string fondo: shellBackend.currentWallpaper.length > 0
                                     ? "file://" + shellBackend.currentWallpaper : ""
-    readonly property size tamFondo: Qt.size(Math.round(anchoCentral), Math.round(altoCentral))
+    readonly property size tamFondo: Qt.size(Math.round(anchoPantalla / 2), Math.round(altoPantalla / 2))
+
+    // Ventanas que se ven: las del escritorio actual o, al buscar, las que
+    // coinciden en cualquier escritorio.
+    property string filtro: ""
+    property int elegida: 0
+    readonly property var ventanasVista: {
+        windowTracker.windows
+        var f = filtro.trim().toLowerCase()
+        if (f === "") return ventanasDe(shellBackend.currentWorkspace)
+        var todas = windowTracker.windows, r = []
+        for (var i = 0; i < todas.length; ++i) {
+            var t = ((todas[i].title || "") + " " + (todas[i].appId || "")).toLowerCase()
+            if (t.indexOf(f) !== -1) r.push(todas[i])
+        }
+        return r
+    }
+    onVentanasVistaChanged: elegida = Math.max(0, Math.min(elegida, ventanasVista.length - 1))
+    function irAVentana(v) {
+        if (!v) return
+        windowTracker.activateWindowById(v.id)
+        cerrar()
+    }
+    function moverEleccion(paso) {
+        var n = ventanasVista.length
+        if (n > 0) elegida = Math.max(0, Math.min(n - 1, elegida + paso))
+    }
 
     function ventanasDe(indice) {
         var todas = windowTracker.windows
@@ -121,19 +146,25 @@ Item {
 
     focus: true
     Keys.onEscapePressed: cerrar()
-    Keys.onReturnPressed: cerrar()
-    Keys.onEnterPressed: cerrar()
-    Keys.onLeftPressed: irA(shellBackend.currentWorkspace - 1)
-    Keys.onRightPressed: irA(shellBackend.currentWorkspace + 1)
+    // El foco se pide al abrir, pero la ventana aún no se ve: se repite
+    // cuando el compositor la activa, para escribir sin tener que pulsar.
+    Window.onActiveChanged: if (Window.active && shellBackend.workspacesVisible) buscador.forceActiveFocus()
 
-    // ── Fondo oscuro (aparece mientras el escritorio se encoge) ─────────────
-    Rectangle {
+    // ── Fondo: el fondo de escritorio, oscurecido ───────────────────────────
+    Item {
         anchors.fill: parent
         opacity: vista.progreso
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: theme.isDark ? "#1a1c24" : "#2a2e38" }
-            GradientStop { position: 1.0; color: theme.isDark ? "#0e0f14" : "#1a1d25" }
+        Rectangle { anchors.fill: parent; color: "#0e0f14" }
+        Image {
+            anchors.fill: parent
+            source: vista.fondo
+            sourceSize: vista.tamFondo
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            cache: true
+            smooth: true
         }
+        Rectangle { anchors.fill: parent; color: Qt.rgba(0.04, 0.05, 0.08, 0.58) }
     }
 
     // Clic fuera de todo: cerrar. La rueda cambia de escritorio.
@@ -148,348 +179,441 @@ Item {
         }
     }
 
-    // ── Escritorios grandes (el actual centrado, vecinos asomando) ──────────
-    Item {
-        id: carrusel
-        x: 0
+    // ── Al abrir: el escritorio actual se encoge y se funde en la vista ─────
+    Rectangle {
+        id: encogido
+        visible: vista.progreso < 0.999
         width: vista.anchoPantalla
-        height: vista.altoCentral
-        y: vista.yCentral + (vista.altoPantalla / 2 - (vista.yCentral + vista.altoCentral / 2)) * (1 - vista.progreso)
-        scale: 1 + (vista.escalaInicial - 1) * (1 - vista.progreso)
-        transformOrigin: Item.Center
-
-        readonly property real paso: vista.anchoCentral + 44
-        // Desplazamiento de la fila: el escritorio actual queda centrado.
-        property real desplazamiento: (width - vista.anchoCentral) / 2 - shellBackend.currentWorkspace * paso
-        Behavior on desplazamiento {
-            enabled: vista.progreso > 0.99
-            NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
+        height: vista.altoPantalla
+        color: "#101218"
+        radius: 18 * vista.progreso
+        clip: true
+        opacity: 1 - vista.progreso
+        scale: 1 - 0.18 * vista.progreso
+        Image {
+            anchors.fill: parent
+            source: vista.fondo
+            sourceSize: vista.tamFondo
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            cache: true
         }
+    }
+
+    // ── Rótulo: «Escritorio 1 · 4 ventanas» ─────────────────────────────────
+    Text {
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: vista.altoBanda + 18
+        opacity: vista.progreso
+        text: {
+            if (vista.filtro.trim() !== "")
+                return vista.ventanasVista.length === 1 ? "1 ventana encontrada"
+                                                        : vista.ventanasVista.length + " ventanas encontradas"
+            var nombre = shellBackend.workspaces[shellBackend.currentWorkspace] !== undefined
+                         ? shellBackend.workspaces[shellBackend.currentWorkspace]
+                         : "Escritorio " + (shellBackend.currentWorkspace + 1)
+            var n = vista.ventanasVista.length
+            return nombre + " · " + (n === 0 ? "sin ventanas" : n === 1 ? "1 ventana" : n + " ventanas")
+        }
+        color: Qt.rgba(1, 1, 1, 0.85)
+        font.pixelSize: 14
+        font.weight: Font.Medium
+    }
+
+    // ── Ventanas: grandes, con su icono y su título ─────────────────────────
+    Grid {
+        id: rejilla
+        readonly property int n: vista.ventanasVista.length
+        columns: n <= 1 ? 1 : n <= 4 ? 2 : n <= 9 ? 3 : 4
+        readonly property int filas: Math.max(1, Math.ceil(n / columns))
+        spacing: 28
+        readonly property real anchoCelda: Math.min(680, (vista.anchoCentral - (columns - 1) * spacing) / columns)
+        readonly property real altoCelda: Math.min(anchoCelda * 0.5 + 30, (vista.altoCentral - (filas - 1) * spacing) / filas)
+        x: (vista.anchoPantalla - width) / 2
+        y: vista.yCentral + (vista.altoCentral - height) / 2 + 30 * (1 - vista.progreso)
+        opacity: vista.progreso
+        visible: opacity > 0.01
 
         Repeater {
-            model: shellBackend.workspaces
-            Item {
-                id: escritorio
-                x: carrusel.desplazamiento + index * carrusel.paso
-                width: vista.anchoCentral
-                height: vista.altoCentral
-                readonly property int indice: index
-                readonly property bool esActual: index === shellBackend.currentWorkspace
-                readonly property var ventanas: { windowTracker.windows; return vista.ventanasDe(index) }
+            model: vista.ventanasVista
 
-                // Los vecinos se ven algo apagados
-                opacity: esActual ? 1 : 0.55 + 0.45 * (1 - vista.progreso)
+            Item {
+                id: celda
+                width: rejilla.anchoCelda
+                height: rejilla.altoCelda
+                readonly property bool esElegida: vista.elegida === index
+
+                // Icono y título encima de la ventana
+                Row {
+                    id: cabecera
+                    x: 2
+                    width: parent.width - 4
+                    height: 24
+                    spacing: 8
+                    Image {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: 18; height: 18
+                        source: vista.iconoDe(modelData.appId)
+                        sourceSize: Qt.size(36, 36)
+                        asynchronous: true
+                        smooth: true
+                        mipmap: true
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width - 26
+                        elide: Text.ElideRight
+                        text: modelData.title || modelData.appId || "Ventana"
+                        color: "#ffffff"
+                        font.pixelSize: 13
+                        font.weight: Font.Medium
+                        style: Text.Raised
+                        styleColor: Qt.rgba(0, 0, 0, 0.35)
+                    }
+                }
 
                 Rectangle {
-                    id: marco
-                    anchors.fill: parent
-                    radius: 18 * vista.progreso
-                    color: "#101218"
-                    border.width: soltar.containsDrag ? 3 : 0
-                    border.color: theme.accent
+                    id: tarjeta
+                    property var idVentana: modelData.id
+                    y: 28
+                    width: celda.width
+                    height: celda.height - 28
+                    radius: 12
+                    color: theme.isDark ? Qt.rgba(0.12, 0.13, 0.17, 0.86) : Qt.rgba(0.96, 0.96, 0.98, 0.92)
+                    border.width: celda.esElegida ? 3 : 1
+                    border.color: celda.esElegida ? theme.accent : Qt.rgba(1, 1, 1, 0.16)
+                    opacity: modelData.minimized ? 0.62 : 1
+                    z: raton.drag.active ? 100 : 0
 
-                    Image {
-                        anchors.fill: parent
-                        source: vista.fondo
-                        sourceSize: vista.tamFondo
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        cache: true
-                        smooth: true
-                    }
-                }
+                    Drag.active: raton.drag.active
+                    Drag.keys: ["titan-ventana"]
+                    Drag.hotSpot.x: width / 2
+                    Drag.hotSpot.y: height / 2
 
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: {
-                        if (escritorio.esActual) vista.cerrar()
-                        else vista.irA(escritorio.indice)
-                    }
-                }
-
-                DropArea {
-                    id: soltar
-                    anchors.fill: parent
-                    keys: ["titan-ventana"]
-                    onDropped: function(evento) {
-                        windowTracker.moveWindowToWorkspace(evento.source.idVentana, escritorio.indice)
-                        evento.accept()
-                    }
-                }
-
-                // Ventanas del escritorio, repartidas en rejilla
-                Grid {
-                    id: rejilla
-                    anchors.centerIn: parent
-                    opacity: vista.progreso
-                    visible: opacity > 0.01
-                    readonly property int n: escritorio.ventanas.length
-                    columns: Math.max(1, Math.ceil(Math.sqrt(n)))
-                    readonly property int filas: Math.max(1, Math.ceil(n / columns))
-                    spacing: 22
-                    readonly property real anchoCelda: Math.min(vista.anchoCentral * 0.36,
-                        (vista.anchoCentral * 0.86 - (columns - 1) * spacing) / columns)
-                    readonly property real altoCelda: Math.min(anchoCelda / 1.5,
-                        (vista.altoCentral * 0.80 - (filas - 1) * spacing) / filas)
-
-                    Repeater {
-                        model: escritorio.ventanas
-
-                        Item {
-                            id: celda
-                            width: rejilla.altoCelda * 1.5
-                            height: rejilla.altoCelda
-
-                            Rectangle {
-                                id: tarjeta
-                                property var idVentana: modelData.id
-                                width: celda.width
-                                height: celda.height
-                                radius: 12
-                                color: theme.isDark ? Qt.rgba(0.13, 0.14, 0.18, 0.94) : Qt.rgba(0.96, 0.96, 0.98, 0.94)
-                                border.width: raton.containsMouse || modelData.active ? 2 : 1
-                                border.color: raton.containsMouse ? theme.accent
-                                              : (modelData.active ? Qt.rgba(1, 1, 1, 0.45) : Qt.rgba(1, 1, 1, 0.16))
-                                opacity: modelData.minimized ? 0.6 : 1
-                                z: raton.drag.active ? 100 : 0
-
-                                Drag.active: raton.drag.active
-                                Drag.keys: ["titan-ventana"]
-                                Drag.hotSpot.x: width / 2
-                                Drag.hotSpot.y: height / 2
-
-                                Rectangle {
-                                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 1 }
-                                    height: 26
-                                    radius: 11
-                                    color: Qt.rgba(0, 0, 0, theme.isDark ? 0.30 : 0.07)
-                                    Text {
-                                        anchors.centerIn: parent
-                                        width: parent.width - 44
-                                        horizontalAlignment: Text.AlignHCenter
-                                        elide: Text.ElideMiddle
-                                        text: modelData.title || modelData.appId || "Ventana"
-                                        color: theme.isDark ? "#f2f2f5" : "#1c1c1e"
-                                        font.pixelSize: 11
-                                        font.weight: Font.Medium
-                                    }
-                                    // Cerrar ventana
-                                    Rectangle {
-                                        anchors.left: parent.left
-                                        anchors.leftMargin: 8
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        width: 13; height: 13; radius: 6.5
-                                        visible: raton.containsMouse || cerrarRaton.containsMouse
-                                        color: cerrarRaton.containsMouse ? "#ff453a" : "#ff5f57"
-                                        MouseArea {
-                                            id: cerrarRaton
-                                            anchors.fill: parent
-                                            anchors.margins: -4
-                                            hoverEnabled: true
-                                            onClicked: windowTracker.closeWindowById(modelData.id)
-                                        }
-                                    }
-                                }
-
-                                Image {
-                                    anchors.centerIn: parent
-                                    anchors.verticalCenterOffset: 8
-                                    width: Math.min(64, parent.height * 0.45)
-                                    height: width
-                                    source: vista.iconoDe(modelData.appId)
-                                    sourceSize: Qt.size(128, 128)
-                                    asynchronous: true
-                                    fillMode: Image.PreserveAspectFit
-                                    smooth: true
-                                    mipmap: true
-                                }
-
-                                MouseArea {
-                                    id: raton
-                                    anchors.fill: parent
-                                    anchors.topMargin: 26
-                                    hoverEnabled: true
-                                    cursorShape: drag.active ? Qt.ClosedHandCursor : Qt.PointingHandCursor
-                                    drag.target: tarjeta
-                                    drag.threshold: 8
-                                    onReleased: {
-                                        if (drag.active || tarjeta.x !== 0 || tarjeta.y !== 0) {
-                                            tarjeta.Drag.drop()
-                                            tarjeta.x = 0
-                                            tarjeta.y = 0
-                                        }
-                                    }
-                                    onClicked: {
-                                        windowTracker.activateWindowById(modelData.id)
-                                        vista.cerrar()
-                                    }
-                                }
+                    // Barra de la ventana con sus tres puntos
+                    Rectangle {
+                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: tarjeta.border.width }
+                        height: 22
+                        radius: 10
+                        color: Qt.rgba(0, 0, 0, theme.isDark ? 0.28 : 0.06)
+                        Row {
+                            x: 10
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 6
+                            Repeater {
+                                model: ["#ff5f57", "#febc2e", "#28c840"]
+                                Rectangle { width: 9; height: 9; radius: 4.5; color: modelData }
                             }
                         }
                     }
-                }
 
-                Text {
-                    anchors.centerIn: parent
-                    visible: escritorio.ventanas.length === 0 && vista.progreso > 0.01
-                    opacity: vista.progreso * 0.85
-                    text: "Sin ventanas"
-                    color: "#ffffff"
-                    font.pixelSize: 15
-                    font.weight: Font.Medium
-                    style: Text.Raised
-                    styleColor: Qt.rgba(0, 0, 0, 0.4)
+                    Image {
+                        anchors.centerIn: parent
+                        anchors.verticalCenterOffset: 10
+                        width: Math.min(96, parent.height * 0.42)
+                        height: width
+                        source: vista.iconoDe(modelData.appId)
+                        sourceSize: Qt.size(192, 192)
+                        asynchronous: true
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                        mipmap: true
+                    }
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: 10
+                        visible: modelData.minimized || (vista.filtro.trim() !== "" && modelData.workspace !== shellBackend.currentWorkspace)
+                        text: modelData.minimized ? "Minimizada"
+                              : (shellBackend.workspaces[modelData.workspace] || ("Escritorio " + (modelData.workspace + 1)))
+                        color: theme.isDark ? Qt.rgba(1, 1, 1, 0.6) : Qt.rgba(0, 0, 0, 0.5)
+                        font.pixelSize: 11
+                    }
+
+                    MouseArea {
+                        id: raton
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: drag.active ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+                        drag.target: tarjeta
+                        drag.threshold: 8
+                        onEntered: vista.elegida = index
+                        onReleased: {
+                            if (drag.active || tarjeta.x !== 0 || tarjeta.y !== 28) {
+                                tarjeta.Drag.drop()
+                                tarjeta.x = 0
+                                tarjeta.y = 28
+                            }
+                        }
+                        onClicked: vista.irAVentana(modelData)
+                    }
+
+                    // Cerrar (la elegida), en la esquina como en el diseño
+                    Rectangle {
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: -11
+                        width: 26; height: 26; radius: 13
+                        visible: celda.esElegida && !raton.drag.active
+                        color: cerrarRaton.containsMouse ? "#ff6259" : "#ff453a"
+                        border.color: "#ffffff"
+                        border.width: 2
+                        Text { anchors.centerIn: parent; text: "✕"; color: "#ffffff"; font.pixelSize: 12; font.bold: true }
+                        MouseArea {
+                            id: cerrarRaton
+                            anchors.fill: parent
+                            anchors.margins: -4
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: windowTracker.closeWindowById(modelData.id)
+                        }
+                    }
                 }
             }
         }
     }
 
-    // Nombre del escritorio, bajo la tarjeta central
     Text {
         anchors.horizontalCenter: parent.horizontalCenter
-        y: vista.yCentral + vista.altoCentral + 14
-        opacity: vista.progreso
-        text: shellBackend.workspaces[shellBackend.currentWorkspace] !== undefined
-              ? shellBackend.workspaces[shellBackend.currentWorkspace]
-              : "Escritorio " + (shellBackend.currentWorkspace + 1)
+        y: vista.yCentral + vista.altoCentral / 2 - 10
+        visible: vista.ventanasVista.length === 0 && vista.progreso > 0.01
+        opacity: vista.progreso * 0.85
+        text: vista.filtro.trim() !== "" ? "Ninguna ventana coincide" : "No hay ventanas en este escritorio"
         color: "#ffffff"
-        font.pixelSize: 13
-        font.weight: Font.DemiBold
+        font.pixelSize: 15
+        font.weight: Font.Medium
     }
 
-    // ── Tira de miniaturas ──────────────────────────────────────────────────
+    // ── Arriba: banda de cristal con los escritorios ───────────────────────
+    Rectangle {
+        width: parent.width
+        height: vista.altoBanda
+        y: -height * (1 - vista.progreso)
+        opacity: vista.progreso
+        color: Qt.rgba(1, 1, 1, theme.isDark ? 0.07 : 0.12)
+        Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: Qt.rgba(1, 1, 1, 0.12) }
+        MouseArea { anchors.fill: parent }   // un clic en la banda no cierra la vista
+    }
+
     Row {
         id: tira
         anchors.horizontalCenter: parent.horizontalCenter
-        y: vista.yTira - (vista.altoMini + vista.yTira) * (1 - vista.progreso)
+        y: vista.yTira - vista.altoBanda * (1 - vista.progreso)
         opacity: vista.progreso
-        spacing: 14
+        spacing: 26
 
         Repeater {
             model: shellBackend.workspaces
 
-            Item {
-                id: mini
-                width: vista.anchoMini
-                height: vista.altoMini
+            Column {
+                id: miniCol
+                spacing: 8
                 readonly property bool esActual: index === shellBackend.currentWorkspace
                 readonly property var ventanas: { windowTracker.windows; return vista.ventanasDe(index) }
-                scale: miniRaton.containsMouse && !esActual ? 1.05 : 1
-                Behavior on scale { NumberAnimation { duration: 120 } }
 
-                Rectangle {
-                    anchors.fill: parent
-                    radius: 10
-                    color: "#101218"
-                    clip: true
-                    Image {
+                Item {
+                    id: mini
+                    width: vista.anchoMini
+                    height: vista.altoMini
+                    scale: miniRaton.containsMouse && !miniCol.esActual ? 1.04 : 1
+                    Behavior on scale { NumberAnimation { duration: 120 } }
+
+                    Rectangle {
                         anchors.fill: parent
-                        source: vista.fondo
-                        sourceSize: Qt.size(vista.anchoMini * 2, vista.altoMini * 2)
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        cache: true
-                        opacity: mini.esActual ? 1 : 0.7
-                    }
-                }
-
-                // Iconos de las apps de ese escritorio
-                Row {
-                    anchors.centerIn: parent
-                    spacing: 4
-                    Repeater {
-                        model: Math.min(4, mini.ventanas.length)
+                        radius: 10
+                        color: "#101218"
+                        clip: true
                         Image {
-                            width: Math.round(vista.altoMini * 0.28)
-                            height: width
-                            source: vista.iconoDe(mini.ventanas[index].appId)
-                            sourceSize: Qt.size(64, 64)
+                            anchors.fill: parent
+                            source: vista.fondo
+                            sourceSize: Qt.size(vista.anchoMini * 2, vista.altoMini * 2)
+                            fillMode: Image.PreserveAspectCrop
                             asynchronous: true
-                            smooth: true
-                            mipmap: true
+                            cache: true
+                        }
+                    }
+
+                    // Iconos de las apps de ese escritorio
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: 4
+                        Repeater {
+                            model: Math.min(4, miniCol.ventanas.length)
+                            Image {
+                                width: Math.round(vista.altoMini * 0.30)
+                                height: width
+                                source: vista.iconoDe(miniCol.ventanas[index].appId)
+                                sourceSize: Qt.size(64, 64)
+                                asynchronous: true
+                                smooth: true
+                                mipmap: true
+                            }
+                        }
+                    }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: -3
+                        radius: 13
+                        color: "transparent"
+                        border.width: miniCol.esActual || miniSoltar.containsDrag ? 3 : 1
+                        border.color: miniCol.esActual || miniSoltar.containsDrag ? theme.accent : Qt.rgba(1, 1, 1, 0.22)
+                    }
+
+                    MouseArea {
+                        id: miniRaton
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: { vista.irA(index); vista.filtro = ""; buscador.text = "" }
+                    }
+
+                    DropArea {
+                        id: miniSoltar
+                        anchors.fill: parent
+                        keys: ["titan-ventana"]
+                        onDropped: function(evento) {
+                            windowTracker.moveWindowToWorkspace(evento.source.idVentana, index)
+                            evento.accept()
+                        }
+                    }
+
+                    // Quitar escritorio (no el actual, y siempre queda uno)
+                    Rectangle {
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: -8
+                        width: 22; height: 22; radius: 11
+                        visible: (miniRaton.containsMouse || quitarRaton.containsMouse)
+                                 && shellBackend.workspaces.length > 1 && !miniCol.esActual
+                        color: quitarRaton.containsMouse ? "#ff453a" : Qt.rgba(0.2, 0.2, 0.24, 0.95)
+                        border.color: Qt.rgba(1, 1, 1, 0.3)
+                        Text { anchors.centerIn: parent; text: "✕"; color: "#ffffff"; font.pixelSize: 10 }
+                        MouseArea {
+                            id: quitarRaton
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onClicked: shellBackend.removeWorkspace(index)
                         }
                     }
                 }
 
                 Text {
-                    anchors.left: parent.left
-                    anchors.bottom: parent.bottom
-                    anchors.margins: 6
-                    text: index + 1
-                    color: "#ffffff"
-                    font.pixelSize: 11
-                    font.bold: true
-                    style: Text.Raised
-                    styleColor: Qt.rgba(0, 0, 0, 0.5)
-                }
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: 10
-                    color: "transparent"
-                    border.width: mini.esActual || miniSoltar.containsDrag ? 2.5 : 1
-                    border.color: mini.esActual || miniSoltar.containsDrag ? theme.accent : Qt.rgba(1, 1, 1, 0.22)
-                }
-
-                MouseArea {
-                    id: miniRaton
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: vista.irA(index)
-                }
-
-                DropArea {
-                    id: miniSoltar
-                    anchors.fill: parent
-                    keys: ["titan-ventana"]
-                    onDropped: function(evento) {
-                        windowTracker.moveWindowToWorkspace(evento.source.idVentana, index)
-                        evento.accept()
-                    }
-                }
-
-                // Quitar escritorio (no el actual, y siempre queda uno)
-                Rectangle {
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.margins: -6
-                    width: 20; height: 20; radius: 10
-                    visible: (miniRaton.containsMouse || quitarRaton.containsMouse)
-                             && shellBackend.workspaces.length > 1 && !mini.esActual
-                    color: quitarRaton.containsMouse ? "#ff453a" : Qt.rgba(0.2, 0.2, 0.24, 0.95)
-                    border.color: Qt.rgba(1, 1, 1, 0.3)
-                    Text { anchors.centerIn: parent; text: "✕"; color: "#ffffff"; font.pixelSize: 10 }
-                    MouseArea {
-                        id: quitarRaton
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        onClicked: shellBackend.removeWorkspace(index)
-                    }
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    text: modelData !== undefined && modelData !== "" ? modelData : "Escritorio " + (index + 1)
+                    color: miniCol.esActual ? "#ffffff" : Qt.rgba(1, 1, 1, 0.75)
+                    font.pixelSize: 13
+                    font.weight: miniCol.esActual ? Font.DemiBold : Font.Normal
                 }
             }
         }
 
         // Nuevo escritorio
-        Rectangle {
-            width: Math.round(vista.anchoMini * 0.45)
-            height: vista.altoMini
-            radius: 10
-            color: nuevoRaton.containsMouse ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.06)
-            border.color: nuevoRaton.containsMouse ? theme.accent : Qt.rgba(1, 1, 1, 0.2)
-            Text {
-                anchors.centerIn: parent
-                text: "+"
-                color: "#ffffff"
-                font.pixelSize: 26
-                font.weight: Font.Light
+        Column {
+            spacing: 8
+            Rectangle {
+                width: vista.anchoMini
+                height: vista.altoMini
+                radius: 10
+                color: nuevoRaton.containsMouse ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(1, 1, 1, 0.05)
+                border.color: nuevoRaton.containsMouse ? theme.accent : Qt.rgba(1, 1, 1, 0.30)
+                border.width: 1.5
+                Text {
+                    anchors.centerIn: parent
+                    text: "+"
+                    color: "#ffffff"
+                    font.pixelSize: 30
+                    font.weight: Font.Light
+                }
+                MouseArea {
+                    id: nuevoRaton
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: shellBackend.addWorkspace()
+                }
             }
-            MouseArea {
-                id: nuevoRaton
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onClicked: shellBackend.addWorkspace()
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: "Nuevo escritorio"
+                color: Qt.rgba(1, 1, 1, 0.75)
+                font.pixelSize: 13
+            }
+        }
+    }
+
+    // ── Abajo: buscar una ventana ──────────────────────────────────────────
+    Rectangle {
+        id: cajaBuscar
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: vista.altoPantalla - 64 + 40 * (1 - vista.progreso)
+        opacity: vista.progreso
+        width: Math.min(420, vista.anchoPantalla - 80)
+        height: 42
+        radius: 21
+        color: Qt.rgba(0.08, 0.09, 0.12, 0.62)
+        border.color: buscador.activeFocus ? Qt.rgba(1, 1, 1, 0.38) : Qt.rgba(1, 1, 1, 0.22)
+        MouseArea { anchors.fill: parent; onClicked: buscador.forceActiveFocus() }
+
+        Canvas {
+            id: lupa
+            x: 16
+            anchors.verticalCenter: parent.verticalCenter
+            width: 18; height: 18
+            onPaint: {
+                var c = getContext("2d")
+                c.reset()
+                c.strokeStyle = "#ffffff"
+                c.lineWidth = 2
+                c.lineCap = "round"
+                c.beginPath(); c.arc(7.5, 7.5, 5.5, 0, 2 * Math.PI); c.stroke()
+                c.beginPath(); c.moveTo(11.8, 11.8); c.lineTo(16, 16); c.stroke()
+            }
+        }
+        TextInput {
+            id: buscador
+            anchors.left: lupa.right
+            anchors.leftMargin: 12
+            anchors.right: parent.right
+            anchors.rightMargin: 16
+            anchors.verticalCenter: parent.verticalCenter
+            color: "#ffffff"
+            font.pixelSize: 14
+            selectByMouse: true
+            clip: true
+            onTextChanged: { vista.filtro = text; vista.elegida = 0 }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                visible: buscador.text.length === 0
+                text: "Escribe para buscar una ventana"
+                color: Qt.rgba(1, 1, 1, 0.62)
+                font.pixelSize: 14
+            }
+            Keys.onEscapePressed: {
+                if (text.length > 0) text = ""
+                else vista.cerrar()
+            }
+            Keys.onReturnPressed: vista.irAVentana(vista.ventanasVista[vista.elegida])
+            Keys.onEnterPressed: vista.irAVentana(vista.ventanasVista[vista.elegida])
+            Keys.onPressed: function(e) {
+                var ctrl = e.modifiers & Qt.ControlModifier
+                if (e.key === Qt.Key_Left && (ctrl || text.length === 0)) {
+                    if (ctrl) vista.irA(shellBackend.currentWorkspace - 1); else vista.moverEleccion(-1)
+                    e.accepted = true
+                } else if (e.key === Qt.Key_Right && (ctrl || text.length === 0)) {
+                    if (ctrl) vista.irA(shellBackend.currentWorkspace + 1); else vista.moverEleccion(1)
+                    e.accepted = true
+                } else if (e.key === Qt.Key_Up) {
+                    vista.moverEleccion(-rejilla.columns); e.accepted = true
+                } else if (e.key === Qt.Key_Down) {
+                    vista.moverEleccion(rejilla.columns); e.accepted = true
+                } else if (e.key === Qt.Key_Tab) {
+                    vista.moverEleccion(vista.elegida + 1 < vista.ventanasVista.length ? 1 : -vista.elegida); e.accepted = true
+                } else if (e.key === Qt.Key_Delete && text.length === 0) {
+                    var v = vista.ventanasVista[vista.elegida]
+                    if (v) windowTracker.closeWindowById(v.id)
+                    e.accepted = true
+                }
             }
         }
     }
