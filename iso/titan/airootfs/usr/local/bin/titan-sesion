@@ -89,16 +89,27 @@ fi
 [ -x /usr/local/bin/titan-escritorio-remoto ] && ( sleep 3; /usr/local/bin/titan-escritorio-remoto inicio ) >/dev/null 2>&1 &
 
 # 1. Escritorio ligero (titan-ligero) para equipos sin aceleracion grafica:
-#    Qt Widgets dibujado por el procesador, sin Qt Quick ni OpenGL. De momento
-#    se activa a mano (Ajustes lo hara cuando tenga menu de inicio y avisos):
-#      ~/.config/titan/escritorio.conf con ESCRITORIO=ligero, o
-#      TITAN_ESCRITORIO=ligero en el entorno.
+#    Qt Widgets dibujado por el procesador, sin Qt Quick ni OpenGL. Es el de
+#    por defecto sin aceleracion (ver usar_ligero); se elige a mano con
+#      ~/.config/titan/escritorio.conf: ESCRITORIO=ligero | ESCRITORIO=completo
+#      o TITAN_ESCRITORIO=ligero|completo en el entorno.
 #    Si se cierra solo, se vuelve a abrir; si falla 3 veces en un minuto, se
 #    pasa al escritorio normal para no dejar la sesion sin barra ni Dock.
+# Escritorio ligero (titan-ligero, Qt Widgets): el de por defecto cuando no
+# hay aceleracion grafica (labwc + pixman, LIBGL_ALWAYS_SOFTWARE=1), donde
+# titan-shell (QML) va lento. ESCRITORIO=completo en escritorio.conf (o
+# TITAN_ESCRITORIO=completo) vuelve a titan-shell; ESCRITORIO=ligero lo usa
+# siempre.
 usar_ligero() {
     [ -x /usr/local/bin/titan-ligero ] || return 1
-    [ "${TITAN_ESCRITORIO:-}" = "ligero" ] && return 0
-    grep -qs '^ESCRITORIO=ligero$' "${XDG_CONFIG_HOME:-$HOME/.config}/titan/escritorio.conf"
+    conf="${XDG_CONFIG_HOME:-$HOME/.config}/titan/escritorio.conf"
+    case "${TITAN_ESCRITORIO:-}" in
+        ligero) return 0 ;;
+        completo) return 1 ;;
+    esac
+    grep -qs '^ESCRITORIO=completo$' "$conf" && return 1
+    grep -qs '^ESCRITORIO=ligero$' "$conf" && return 0
+    [ "${LIBGL_ALWAYS_SOFTWARE:-}" = "1" ]
 }
 
 lanzar_titan_ligero() {

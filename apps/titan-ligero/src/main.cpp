@@ -9,11 +9,13 @@
 #include "indicador.h"
 #include "menu.h"
 #include "sistema.h"
+#include "vistatareas.h"
 #include "tareas.h"
 #include "ThemeManager.h"
 
 #include <QApplication>
 #include <QFont>
+#include <QHash>
 #include <QProcess>
 #include <QStandardPaths>
 #include <QTimer>
@@ -66,6 +68,29 @@ int main(int argc, char *argv[])
     if (app.arguments().contains(QStringLiteral("--centro")))
         QTimer::singleShot(300, &centro, &Centro::alternar);   // para probar
 
+    // Fase 4: Win+Tab / Win+Arriba (vista de ventanas) y Win+D
+    VistaTareas vista(&tema, hayTareas ? &tareas : nullptr);
+    if (app.arguments().contains(QStringLiteral("--tareas")))
+        QTimer::singleShot(300, &vista, &VistaTareas::alternar);   // para probar
+    QList<quintptr> escondidas;   // las que minimizó Win+D, para devolverlas
+    auto verEscritorio = [&] {
+        if (!hayTareas)
+            return;
+        bool alguna = false;
+        for (const Ventana &v : tareas.ventanas())
+            if (!v.minimizada) { alguna = true; break; }
+        if (alguna) {
+            escondidas.clear();
+            for (const Ventana &v : tareas.ventanas())
+                if (!v.minimizada) { escondidas.append(v.id); tareas.minimizar(v.id, true); }
+        } else {
+            for (quintptr id : escondidas)
+                tareas.minimizar(id, false);
+            escondidas.clear();
+        }
+    };
+    auto abrir = [](const QString &prog, const QStringList &args = {}) { QProcess::startDetached(prog, args); };
+
     Canal canal;
     if (!canal.escuchar())
         std::cerr << "titan-ligero: el canal de atajos ya lo usa titan-shell" << std::endl;
@@ -91,8 +116,30 @@ int main(int argc, char *argv[])
         } else if (o.startsWith(QLatin1String("notify "))) {
             const QStringList partes = o.mid(7).split(QLatin1Char('|'));
             avisos.Notify(QStringLiteral("Inti OS"), 0, QString(), partes.value(0), partes.value(1), {}, {}, -1);
+        } else if (o == QLatin1String("toggle-workspaces")) {
+            vista.alternar();
+        } else if (o == QLatin1String("tecla escritorio")) {
+            verEscritorio();
+        } else if (o.startsWith(QLatin1String("tecla "))) {
+            // Las demás teclas, como en titan-shell
+            static const QHash<QString, QString> media{
+                {QStringLiteral("reproducir"), QStringLiteral("play-pause")}, {QStringLiteral("pausa"), QStringLiteral("pause")},
+                {QStringLiteral("siguiente"), QStringLiteral("next")}, {QStringLiteral("anterior"), QStringLiteral("previous")},
+                {QStringLiteral("parar"), QStringLiteral("stop")}};
+            const QString t = o.mid(6);
+            if (media.contains(t)) abrir(QStringLiteral("playerctl"), {media.value(t)});
+            else if (t == QLatin1String("calculadora")) abrir(QStringLiteral("titan-calc"));
+            else if (t == QLatin1String("navegador")) abrir(QStringLiteral("xdg-open"), {QStringLiteral("https://")});
+            else if (t == QLatin1String("correo")) abrir(QStringLiteral("xdg-open"), {QStringLiteral("mailto:")});
+            else if (t == QLatin1String("archivos")) abrir(QStringLiteral("titan-finder"));
+            else if (t == QLatin1String("ajustes")) abrir(QStringLiteral("titan-settings"));
+            else if (t == QLatin1String("buscar")) menu.alternar();
+            else if (t == QLatin1String("bloquear")) abrir(QStringLiteral("titan-bloquear"));
+            else if (t == QLatin1String("pantallas") || t == QLatin1String("proyectar")) abrir(QStringLiteral("titan-elegir-pantalla"));
+            // Ctrl+Alt+Supr: el Monitor de recursos (Administrador de tareas)
+            else if (t == QLatin1String("seguridad") || t == QLatin1String("monitor")) abrir(QStringLiteral("titan-monitor"));
         }
-        // El resto (vista de escritorios, Alt+Tab...) son de titan-shell
+        // El portapapeles, los emojis y la chuleta de atajos son de titan-shell
     });
     return app.exec();
 }

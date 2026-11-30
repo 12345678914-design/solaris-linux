@@ -38,6 +38,7 @@ SOURCES += \
     src/avisos.cpp \
     src/centro.cpp \
     src/canal.cpp \
+    src/vistatareas.cpp \
     ../titan-common/ThemeManager.cpp \
     ../titan-panel/src/tareas.cpp \
     ../titan-panel/src/wlr-foreign-toplevel-management-unstable-v1-protocol.c
@@ -56,6 +57,7 @@ HEADERS += \
     src/avisos.h \
     src/centro.h \
     src/canal.h \
+    src/vistatareas.h \
     ../titan-common/ThemeManager.h \
     ../titan-panel/src/tareas.h
 
