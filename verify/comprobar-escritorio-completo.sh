@@ -739,6 +739,10 @@ case "$_sal" in *"sudo pacman -S htop"*) ok "Terminal: «orden no encontrada» d
 case "$_sal" in *"L I N U X"*) fallo "Terminal: kitty aún pinta la bienvenida" ;; *) ok "Terminal: kitty no pinta la bienvenida (solo la versión)" ;; esac
 rm -rf "$_tt"
 
+contiene iso/titan/airootfs/etc/profile.d/10-titan.sh '_titan_prompt' "Terminal: prompt de Inti en dos líneas (carpeta, rama, error)"
+contiene iso/titan/airootfs/etc/xdg/kitty/kitty.conf '^tab_bar_edge +top' "Terminal: pestañas arriba en cápsulas"
+_p="$PWD"; _sal=$(cd /tmp && TERM=xterm-kitty bash --norc -i -c '. '"$_p"'/iso/titan/airootfs/etc/profile.d/10-titan.sh; false; _titan_prompt; printf "%s" "$PS1"' 2>/dev/null)
+case "$_sal" in *"✗ 1"*"❯"*) ok "Terminal: tras un error el prompt muestra ✗ y el código" ;; *) fallo "Terminal: el prompt no muestra el error" ;; esac
 # --- Escritorio ligero sin aceleración (2026-11-29) ----------------------------
 contiene apps/titan-ligero/titan-ligero.pro '^QT \+= widgets' "Ligero: hecho con Qt Widgets (sin Qt Quick ni OpenGL)"
 no_contiene apps/titan-ligero/titan-ligero.pro 'quick' "Ligero: no depende de Qt Quick"

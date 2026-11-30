@@ -61,6 +61,67 @@ BANNER
 PS1='\[\033[38;2;56;214;255m\]\u\[\033[38;2;120;132;150m\]@\[\033[38;2;79;196;255m\]\h\[\033[0m\]:\[\033[38;2;146;150;255m\]\w\[\033[0m\]\$ '
 PS2='> '
 
+# --- prompt de la terminal del escritorio (diseño «Inti», 2026-11-29) ------
+# En kitty y foot, en dos líneas:
+#   ~/Proyectos/web  ⎇ main  ✗ 127      carpeta en dorado, rama de git, error
+#   ❯                                   verde, o rojo si la orden falló
+# con una línea en blanco entre orden y orden. La consola de texto (tty)
+# sigue con el prompt de arriba: su letra no tiene ❯ ni ⎇.
+# La rama se lee de .git/HEAD sin arrancar git (no frena el prompt).
+_titan_rama() {
+  local d="$PWD" cabeza
+  while [ -n "$d" ]; do
+    if [ -f "$d/.git/HEAD" ]; then
+      read -r cabeza < "$d/.git/HEAD"
+      case "$cabeza" in
+        ref:\ refs/heads/*) printf '%s' "${cabeza#ref: refs/heads/}" ;;
+        *) printf '%s' "${cabeza:0:7}" ;;
+      esac
+      return
+    fi
+    [ "$d" = / ] && return
+    d="${d%/*}"; [ -z "$d" ] && d=/
+  done
+}
+
+_titan_prompt() {
+  local codigo=$? rama linea
+  local oro='\[\033[1;38;2;246;173;59m\]' mor='\[\033[38;2;198;120;221m\]'
+  local rojo='\[\033[1;38;2;255;95;87m\]' verde='\[\033[1;38;2;40;200;64m\]' fin='\[\033[0m\]'
+  # Título de la ventana o pestaña: la carpeta actual
+  printf '\033]0;%s\007' "${PWD##*/}"
+  linea="${oro}\w${fin}"
+  rama="$(_titan_rama)"
+  [ -n "$rama" ] && linea="${linea}  ${mor}⎇ ${rama}${fin}"
+  [ "$codigo" -ne 0 ] && linea="${linea}  ${rojo}✗ ${codigo}${fin}"
+  if [ "$codigo" -ne 0 ]; then linea="${linea}\n${rojo}❯${fin} "; else linea="${linea}\n${verde}❯${fin} "; fi
+  # Respiro entre orden y orden (no antes del primer prompt)
+  if [ -n "${_TITAN_PROMPT_PRIMERO:-}" ]; then
+    PS1="\n${linea}"
+  else
+    _TITAN_PROMPT_PRIMERO=1
+    PS1="${linea}"
+  fi
+}
+
+case "${TERM:-}" in
+  xterm-kitty|foot|foot-*)
+    # El prompt va primero (necesita el código de la orden) y se quita la
+    # orden de título de /etc/bash.bashrc de Arch, que lo pisaría con
+    # usuario@equipo:carpeta. El resto de órdenes se respetan.
+    _tpc=(_titan_prompt)
+    for _c in "${PROMPT_COMMAND[@]}"; do
+      case "$_c" in
+        *'\033]0;'*|_titan_prompt*) ;;
+        *) [ -n "$_c" ] && _tpc+=("$_c") ;;
+      esac
+    done
+    PROMPT_COMMAND=("${_tpc[@]}")
+    unset _tpc _c
+    PS2='\[\033[38;2;120;132;150m\]… \[\033[0m\]'
+    ;;
+esac
+
 # --- alias comodos -------------------------------------------------------
 alias ll='ls -alhF --color=auto'
 alias la='ls -A --color=auto'
