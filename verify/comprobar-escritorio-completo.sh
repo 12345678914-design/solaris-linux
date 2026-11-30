@@ -766,6 +766,8 @@ contiene iso/titan/airootfs/usr/local/bin/titan-sesion 'usar_ligero' "Ligero: la
 contiene iso/titan/airootfs/usr/local/bin/titan-sesion 'fallo 3 veces; se usa el escritorio normal' "Ligero: si falla, vuelve al escritorio normal"
 contiene apps/titan-ligero/src/dock.cpp 'dock_pinned.json' "Ligero: el Dock comparte las apps fijadas con titan-shell"
 contiene apps/titan-ligero/src/fondo.cpp 'setScaledSize' "Ligero: la foto del fondo se lee ya a la medida de la pantalla"
+contiene apps/titan-ligero/src/menu.cpp 'Seguir donde lo dejaste' "Ligero: menú de inicio «Amanecer» (fase 2)"
+contiene apps/titan-common/TitanRecientes.h 'recently-used.xbel' "Amanecer: recientes compartidos por titan-shell y titan-ligero"
 
 echo -e "${AZUL}=== RESUMEN ===${SC}"
 echo "Correctas: ${exitos}   Avisos: ${avisos}   Fallos: ${fallos}"

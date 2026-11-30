@@ -25,8 +25,7 @@
 #include <QFutureWatcher>
 #include <QTimer>
 #include <QtConcurrent/QtConcurrentRun>
-#include <QXmlStreamReader>
-#include <QImageReader>
+#include "TitanRecientes.h"
 
 LauncherBackend::LauncherBackend(QObject *parent)
     : QObject(parent)
@@ -882,67 +881,20 @@ void LauncherBackend::launch(const QString &exec, bool enDock, const QString &ic
 }
 
 
-// ---------------- Menú de inicio «Amanecer» ----------------
+// ---------------- Menú de inicio «Amanecer» (ver TitanRecientes.h) ----------------
 
 QVariantList LauncherBackend::carpetasInicio() const
 {
     QVariantList r;
-    const QStandardPaths::StandardLocation tipos[] = {
-        QStandardPaths::DocumentsLocation, QStandardPaths::DownloadLocation,
-        QStandardPaths::PicturesLocation, QStandardPaths::MusicLocation };
-    const QString casa = QDir::homePath();
-    for (auto t : tipos) {
-        const QString ruta = QStandardPaths::writableLocation(t);
-        if (ruta.isEmpty() || ruta == casa || !QFileInfo(ruta).isDir()) continue;
-        r << QVariantMap{{"ruta", ruta}, {"nombre", QFileInfo(ruta).fileName()}};
-    }
+    for (const titan::Carpeta &c : titan::carpetasPersonales())
+        r << QVariantMap{{"ruta", c.ruta}, {"nombre", c.nombre}};
     return r;
-}
-
-static QString haceCuanto(const QDateTime &t)
-{
-    const qint64 s = t.secsTo(QDateTime::currentDateTime());
-    if (s < 60) return QStringLiteral("ahora mismo");
-    if (s < 3600) return QStringLiteral("hace %1 min").arg(s / 60);
-    if (s < 86400 && t.date() == QDate::currentDate()) return QStringLiteral("hace %1 h").arg(s / 3600);
-    const qint64 d = t.date().daysTo(QDate::currentDate());
-    if (d <= 1) return QStringLiteral("ayer");
-    if (d < 7) return QStringLiteral("hace %1 días").arg(d);
-    return QLocale(QLocale::Spanish).toString(t.date(), QStringLiteral("d MMM"));
 }
 
 QVariantList LauncherBackend::archivosRecientes(int cuantos) const
 {
-    // El historial que ya guardan las apps (GTK, Qt, OnlyOffice...) en
-    // ~/.local/share/recently-used.xbel: no se registra nada nuevo.
-    QFile f(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)
-            + QStringLiteral("/recently-used.xbel"));
-    if (!f.open(QIODevice::ReadOnly)) return {};
-    struct Uno { QString ruta; QDateTime cuando; };
-    QList<Uno> todos;
-    QXmlStreamReader x(&f);
-    while (!x.atEnd()) {
-        if (x.readNext() != QXmlStreamReader::StartElement || x.name() != QLatin1String("bookmark")) continue;
-        const auto at = x.attributes();
-        const QUrl url(at.value("href").toString());
-        if (!url.isLocalFile()) continue;
-        QDateTime t = QDateTime::fromString(at.value("visited").toString(), Qt::ISODateWithMs);
-        const QDateTime m = QDateTime::fromString(at.value("modified").toString(), Qt::ISODateWithMs);
-        if (!t.isValid() || (m.isValid() && m > t)) t = m;
-        todos.append({url.toLocalFile(), t.toLocalTime()});
-    }
-    std::sort(todos.begin(), todos.end(), [](const Uno &a, const Uno &b) { return a.cuando > b.cuando; });
     QVariantList r;
-    QSet<QString> vistos;
-    const QList<QByteArray> imagenes = QImageReader::supportedImageFormats();
-    for (const Uno &u : todos) {
-        if (r.size() >= cuantos) break;
-        const QFileInfo fi(u.ruta);
-        if (vistos.contains(u.ruta) || !fi.isFile()) continue;   // borrados o movidos: fuera
-        vistos.insert(u.ruta);
-        const bool imagen = imagenes.contains(fi.suffix().toLower().toLatin1());
-        r << QVariantMap{{"ruta", u.ruta}, {"nombre", fi.fileName()},
-                         {"cuando", haceCuanto(u.cuando)}, {"imagen", imagen}};
-    }
+    for (const titan::Reciente &a : titan::archivosRecientes(cuantos))
+        r << QVariantMap{{"ruta", a.ruta}, {"nombre", a.nombre}, {"cuando", a.cuando}, {"imagen", a.imagen}};
     return r;
 }

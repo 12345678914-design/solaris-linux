@@ -3,6 +3,7 @@
 #include "barra.h"
 #include "dock.h"
 #include "fondo.h"
+#include "menu.h"
 #include "tareas.h"
 #include "ThemeManager.h"
 
@@ -10,6 +11,7 @@
 #include <QFont>
 #include <QProcess>
 #include <QStandardPaths>
+#include <QTimer>
 #include <iostream>
 
 int main(int argc, char *argv[])
@@ -44,12 +46,9 @@ int main(int argc, char *argv[])
     Dock dock(&tema, hayTareas ? &tareas : nullptr);
     dock.mostrar();
 
-    QObject::connect(&barra, &Barra::inicioPulsado, &app, [] {
-        // Fase 2: menú de inicio propio («Amanecer»). Mientras, el centro de
-        // aplicaciones ligero de titan-panel si está.
-        const QString panel = QStandardPaths::findExecutable(QStringLiteral("titan-panel"));
-        if (!panel.isEmpty())
-            QProcess::startDetached(panel, {QStringLiteral("--centro")});
-    });
+    Menu menu(&tema);
+    QObject::connect(&barra, &Barra::inicioPulsado, &menu, &Menu::alternar);
+    if (app.arguments().contains(QStringLiteral("--menu")))
+        QTimer::singleShot(300, &menu, &Menu::alternar);   // para probar
     return app.exec();
 }

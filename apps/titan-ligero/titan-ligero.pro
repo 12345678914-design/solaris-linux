@@ -32,6 +32,7 @@ SOURCES += \
     src/barra.cpp \
     src/dock.cpp \
     src/emergente.cpp \
+    src/menu.cpp \
     ../titan-common/ThemeManager.cpp \
     ../titan-panel/src/tareas.cpp \
     ../titan-panel/src/wlr-foreign-toplevel-management-unstable-v1-protocol.c
@@ -44,6 +45,7 @@ HEADERS += \
     src/barra.h \
     src/dock.h \
     src/emergente.h \
+    src/menu.h \
     ../titan-common/ThemeManager.h \
     ../titan-panel/src/tareas.h
 
