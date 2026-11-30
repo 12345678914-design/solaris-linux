@@ -260,7 +260,19 @@ if [[ "${TITAN_SKIP_APP:-0}" == "1" ]]; then
   yel "TITAN_SKIP_APP=1: no se recompila el CLI titan"
 else
   info "compilando el CLI titan (apps/titan-cli)"
-  ( cd "${APP}" && cargo build --release --quiet )
+  # Con sudo, root no suele tener Rust configurado (rustup sin «default») y
+  # dejaría target/ con dueño root: se compila con el dueño del proyecto,
+  # con su HOME (ahí están ~/.rustup y ~/.cargo).
+  dueno_cli="${SUDO_USER:-}"
+  [[ -z "${dueno_cli}" || "${dueno_cli}" == "root" ]] && dueno_cli="$(stat -c %U "${DISTRO}")"
+  if [[ "$(id -u)" -eq 0 && -n "${dueno_cli}" && "${dueno_cli}" != "root" ]]; then
+    casa_cli="$(getent passwd "${dueno_cli}" | cut -d: -f6)"
+    runuser -u "${dueno_cli}" -- env HOME="${casa_cli}" \
+      PATH="${casa_cli}/.cargo/bin:/usr/local/bin:/usr/bin:/bin" \
+      bash -c 'cd "$1" && cargo build --release --quiet' _ "${APP}"
+  else
+    ( cd "${APP}" && cargo build --release --quiet )
+  fi
 fi
 if [[ -x "${APP}/target/release/titan" ]]; then
   install -m 0755 "${APP}/target/release/titan" "${PROFILE}/airootfs/usr/local/bin/titan"
