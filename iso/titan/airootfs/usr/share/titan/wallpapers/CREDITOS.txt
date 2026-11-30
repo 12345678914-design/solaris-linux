@@ -4,6 +4,9 @@ Fondos de pantalla de Inti OS
 02-montana-de-colores.jpg  Montaña de Colores, Vinicunca (Perú). Foto de McKayla Crump, Unsplash.
 03-chimborazo.jpg          Chimborazo (Ecuador). Origen por confirmar.
 04-machu-picchu-nubes.jpg  Machu Picchu entre nubes (Perú). Origen por confirmar.
+05-sol-de-inti.jpg         El sol de Inti al amanecer sobre los Andes. Hecho para Inti OS
+                           (scripts/generar-fondo-sol.py), mismo uso libre que el sistema.
+06-sol-de-inti-noche.jpg   El sol de Inti con su halo de circuitos, oscuro. Hecho para Inti OS.
 
 Las fotos de Unsplash se usan con la licencia de Unsplash
 (https://unsplash.com/license). Se han reducido y se les han quitado los
