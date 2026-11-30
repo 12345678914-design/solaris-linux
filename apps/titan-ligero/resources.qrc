@@ -1,0 +1,54 @@
+<!DOCTYPE RCC>
+<!-- Los mismos iconos que titan-shell (qrc:/icons/...): dock_pinned.json
+     los guarda con esas rutas, así los dos escritorios lo comparten. -->
+<RCC version="1.0">
+<qresource prefix="/icons">
+    <file alias="about.png">../titan-shell/icons/about.png</file>
+    <file alias="apps-folder.png">../titan-shell/icons/apps-folder.png</file>
+    <file alias="calculator.png">../titan-shell/icons/calculator.png</file>
+    <file alias="calendar.png">../titan-shell/icons/calendar.png</file>
+    <file alias="clock.png">../titan-shell/icons/clock.png</file>
+    <file alias="desktop.png">../titan-shell/icons/desktop.png</file>
+    <file alias="developer.png">../titan-shell/icons/developer.png</file>
+    <file alias="downloads.png">../titan-shell/icons/downloads.png</file>
+    <file alias="file-archive.png">../titan-shell/icons/file-archive.png</file>
+    <file alias="file-audio.png">../titan-shell/icons/file-audio.png</file>
+    <file alias="file-code.png">../titan-shell/icons/file-code.png</file>
+    <file alias="file-excel.png">../titan-shell/icons/file-excel.png</file>
+    <file alias="file-exec.png">../titan-shell/icons/file-exec.png</file>
+    <file alias="file-generic.png">../titan-shell/icons/file-generic.png</file>
+    <file alias="file-office.png">../titan-shell/icons/file-office.png</file>
+    <file alias="file-pdf.png">../titan-shell/icons/file-pdf.png</file>
+    <file alias="file-powerpoint.png">../titan-shell/icons/file-powerpoint.png</file>
+    <file alias="file-text.png">../titan-shell/icons/file-text.png</file>
+    <file alias="file-video.png">../titan-shell/icons/file-video.png</file>
+    <file alias="file-word.png">../titan-shell/icons/file-word.png</file>
+    <file alias="files.png">../titan-shell/icons/files.png</file>
+    <file alias="finder.png">../titan-shell/icons/finder.png</file>
+    <file alias="firefox.png">../titan-shell/icons/firefox.png</file>
+    <file alias="folder.png">../titan-shell/icons/folder.png</file>
+    <file alias="launchpad.png">../titan-shell/icons/launchpad.png</file>
+    <file alias="monitor.png">../titan-shell/icons/monitor.png</file>
+    <file alias="music-app.png">../titan-shell/icons/music-app.png</file>
+    <file alias="music-folder.png">../titan-shell/icons/music-folder.png</file>
+    <file alias="music.png">../titan-shell/icons/music.png</file>
+    <file alias="notes.png">../titan-shell/icons/notes.png</file>
+    <file alias="onlyoffice.png">../titan-shell/icons/onlyoffice.png</file>
+    <file alias="pictures.png">../titan-shell/icons/pictures.png</file>
+    <file alias="safari.png">../titan-shell/icons/safari.png</file>
+    <file alias="simbolos/apagar.svg">../titan-shell/icons/simbolos/apagar.svg</file>
+    <file alias="simbolos/candado.svg">../titan-shell/icons/simbolos/candado.svg</file>
+    <file alias="simbolos/flecha.svg">../titan-shell/icons/simbolos/flecha.svg</file>
+    <file alias="simbolos/reiniciar.svg">../titan-shell/icons/simbolos/reiniciar.svg</file>
+    <file alias="simbolos/reposo.svg">../titan-shell/icons/simbolos/reposo.svg</file>
+    <file alias="simbolos/usuario.svg">../titan-shell/icons/simbolos/usuario.svg</file>
+    <file alias="simbolos/usuarios.svg">../titan-shell/icons/simbolos/usuarios.svg</file>
+    <file alias="solaris-logo.png">../titan-shell/icons/solaris-logo.png</file>
+    <file alias="system.png">../titan-shell/icons/system.png</file>
+    <file alias="terminal.png">../titan-shell/icons/terminal.png</file>
+    <file alias="trash.png">../titan-shell/icons/trash.png</file>
+    <file alias="usb.png">../titan-shell/icons/usb.png</file>
+    <file alias="video.png">../titan-shell/icons/video.png</file>
+    <file alias="vscode.png">../titan-shell/icons/vscode.png</file>
+</qresource>
+</RCC>

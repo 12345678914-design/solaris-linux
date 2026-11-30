@@ -1,0 +1,153 @@
+/* Inti OS - pantalla de bloqueo (gtklock, GTK 3), diseno «Tarjeta de cristal».
+   titan-bloquear le anade al final el fondo de escritorio actual. */
+* {
+  font-family: "Inter", sans-serif;
+  color: #ffffff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+window {
+  background-color: #10121a;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+/* Arriba a la izquierda */
+#clock-label {
+  font-size: 84px;
+  font-weight: 700;
+  letter-spacing: -2px;
+}
+#date-label {
+  margin-top: -6px;
+  margin-left: 4px;
+  font-size: 19px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+/* La tarjeta de cristal (GTK 3 no desenfoca: cristal ahumado) */
+#tarjeta {
+  min-width: 300px;
+  padding: 30px 34px 18px 34px;
+  border-radius: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background-color: rgba(22, 24, 32, 0.46);
+  background-image: linear-gradient(rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.02));
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.35);
+}
+#user-image {
+  margin-bottom: 6px;
+}
+#user-name {
+  font-size: 19px;
+  font-weight: 700;
+}
+#estado {
+  margin-top: 2px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.65);
+}
+button#titan-cambiar-usuario {
+  margin-top: -6px;
+  padding: 4px 12px;
+  border-radius: 12px;
+  border: none;
+  background: none;
+  box-shadow: none;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.85);
+}
+button#titan-cambiar-usuario:hover { background-color: rgba(255, 255, 255, 0.14); }
+button#titan-cambiar-usuario label { color: rgba(255, 255, 255, 0.85); }
+entry#input-field {
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background-color: rgba(255, 255, 255, 0.14);
+  background-image: none;
+  box-shadow: none;
+  caret-color: #ffffff;
+  font-size: 14px;
+}
+entry#input-field:focus {
+  border-color: rgba(255, 255, 255, 0.60);
+  background-color: rgba(255, 255, 255, 0.24);
+}
+entry#input-field image {
+  color: rgba(255, 255, 255, 0.75);
+}
+button#unlock-button {
+  min-width: 34px;
+  min-height: 34px;
+  padding: 0;
+  border-radius: 17px;
+  border: none;
+  background-image: none;
+  background-color: rgba(255, 255, 255, 0.22);
+  box-shadow: none;
+  font-size: 16px;
+  font-weight: 700;
+}
+button#unlock-button:hover { background-color: rgba(255, 255, 255, 0.34); }
+#error-label   { color: #ff9b94; font-weight: 600; }
+#warning-label { color: #ffd479; font-weight: 600; }
+#message-box label { color: rgba(255, 255, 255, 0.85); }
+
+/* Suspender, reiniciar, apagar (powerbar-module): arriba a la derecha
+   (lo coloca titan-avisos-module) */
+#powerbar-box { margin: 30px 36px 0 0; }
+#powerbar-box button {
+  min-width: 36px;
+  min-height: 36px;
+  margin: 0 5px;
+  padding: 0;
+  border-radius: 18px;
+  border: none;
+  background-image: none;
+  background-color: rgba(255, 255, 255, 0.16);
+  box-shadow: none;
+}
+#powerbar-box button:hover { background-color: rgba(255, 255, 255, 0.30); }
+#powerbar-box button image { color: #ffffff; }
+
+/* Musica sonando (playerctl-module), abajo a la izquierda */
+#playerctl-revealer > box {
+  margin: 0 0 36px 36px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background-color: rgba(18, 20, 28, 0.48);
+}
+#title-label  { font-weight: 600; }
+#artist-label, #album-label { color: rgba(255, 255, 255, 0.75); }
+
+/* Notificaciones (titan-avisos-module), abajo a la derecha */
+#titan-aviso {
+  min-width: 300px;
+  padding: 8px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background-color: rgba(18, 20, 28, 0.48);
+}
+#titan-aviso-app, #titan-aviso-hora { font-size: 11px; color: rgba(255, 255, 255, 0.65); }
+#titan-aviso-titulo { font-size: 13px; font-weight: 600; }
+#titan-aviso-texto  { font-size: 12px; color: rgba(255, 255, 255, 0.80); }
+/* Las que no caben hasta el perfil: acopladas en iconos */
+#titan-avisos-repisa {
+  padding: 0 14px;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background-color: rgba(18, 20, 28, 0.48);
+}
+#titan-avisos-cuenta {
+  min-width: 11px;
+  padding: 0 2px;
+  border-radius: 7px;
+  background-color: #ffffff;
+  color: #111111;
+  text-shadow: none;
+  font-size: 9px;
+  font-weight: 700;
+}
+#titan-avisos-rollo, #titan-avisos-rollo viewport { background: none; border: none; box-shadow: none; }

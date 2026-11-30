@@ -1,0 +1,16 @@
+#!/bin/bash
+# Inti OS - Ctrl+Mayús+F en la terminal (kitty): buscar en lo que ha salido.
+# kitty le pasa el historial por la entrada estándar; se pregunta qué buscar
+# y se abre en less, ya en la última coincidencia (n/N: siguiente/anterior,
+# q o Esc: volver).
+tmp="$(mktemp)"
+trap 'rm -f "$tmp"' EXIT
+cat > "$tmp"
+exec </dev/tty
+printf '\033[1mBuscar:\033[0m '
+IFS= read -r -e texto || exit 0
+if [ -z "$texto" ]; then
+  exec less -R +G "$tmp"
+fi
+# -i: sin distinguir mayúsculas; +?texto: buscar hacia atrás desde el final
+less -R -i +G "+?${texto}" "$tmp"
