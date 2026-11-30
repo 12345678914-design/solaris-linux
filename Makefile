@@ -30,7 +30,7 @@ PACMAN_DEPS := \
 	qemu-desktop \
 	edk2-ovmf
 
-.PHONY: all help pacman deps apps repo-inti publicar-inti clave-inti apps/titan-shell apps/titan-finder apps/titan-fotos apps/titan-musica apps/titan-terminal apps/titan-cli apps/titan-desktop apps/titan-panel apps/titan-acerca apps/titan-settings apps/titan-calc apps/titan-monitor apps/titan-bienvenida apps/titan-calendar apps/titan-clock apps/titan-video apps/titan-greeter apps/titan-polkit apps/titan-installer apps/wayfire-titan build run run-software qemu qemu-gl qemu-vmware screenshot iso clean
+.PHONY: all help pacman deps apps repo-inti publicar-inti clave-inti apps/titan-shell apps/titan-finder apps/titan-fotos apps/titan-musica apps/titan-terminal apps/titan-cli apps/titan-desktop apps/titan-panel apps/titan-ligero apps/titan-acerca apps/titan-settings apps/titan-calc apps/titan-monitor apps/titan-bienvenida apps/titan-calendar apps/titan-clock apps/titan-video apps/titan-greeter apps/titan-polkit apps/titan-installer apps/wayfire-titan build run run-software qemu qemu-gl qemu-vmware screenshot iso clean
 
 all: apps
 
@@ -58,7 +58,7 @@ pacman:
 
 deps: pacman
 
-apps: apps/titan-shell apps/titan-finder apps/titan-fotos apps/titan-musica apps/titan-terminal apps/titan-cli apps/titan-desktop apps/titan-panel apps/titan-acerca apps/titan-settings apps/titan-calc apps/titan-monitor apps/titan-bienvenida apps/titan-calendar apps/titan-clock apps/titan-video apps/titan-greeter apps/titan-polkit apps/titan-installer apps/wayfire-titan
+apps: apps/titan-shell apps/titan-finder apps/titan-fotos apps/titan-musica apps/titan-terminal apps/titan-cli apps/titan-desktop apps/titan-panel apps/titan-ligero apps/titan-acerca apps/titan-settings apps/titan-calc apps/titan-monitor apps/titan-bienvenida apps/titan-calendar apps/titan-clock apps/titan-video apps/titan-greeter apps/titan-polkit apps/titan-installer apps/wayfire-titan
 	@# Ver scripts/fijar-isa-baseline.py: en CachyOS v4 todo sale marcado "necesita v4"
 	@python3 -I scripts/fijar-isa-baseline.py $$(find iso/titan/airootfs/usr/local/bin iso/titan/airootfs/usr/lib/titan iso/titan/airootfs/usr/lib/wayfire -type f -exec sh -c 'head -c4 "$$1" | grep -q ELF && echo "$$1"' _ {} \; 2>/dev/null)
 
@@ -97,6 +97,11 @@ apps/titan-desktop:
 	mkdir -p $(APPS)/titan-desktop/build && cd $(APPS)/titan-desktop/build && qmake6 .. && make -j$(shell nproc)
 	cp -f $(APPS)/titan-desktop/build/titan-desktop $(APPS)/titan-desktop/titan-desktop
 	install -m 0755 $(APPS)/titan-desktop/build/titan-desktop iso/titan/airootfs/usr/local/bin/
+
+apps/titan-ligero:
+	@echo "Compilando titan-ligero..."
+	mkdir -p $(APPS)/titan-ligero/build && cd $(APPS)/titan-ligero/build && qmake6 .. && make -j$(shell nproc)
+	install -m 0755 $(APPS)/titan-ligero/build/titan-ligero iso/titan/airootfs/usr/local/bin/
 
 apps/titan-panel:
 	@echo "Compilando titan-panel..."

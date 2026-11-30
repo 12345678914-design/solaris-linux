@@ -97,6 +97,7 @@ file_permissions=(
   ["/usr/local/bin/titan-instantaneas"]="0:0:755"
   ["/usr/local/bin/titan-polkit"]="0:0:755"
   ["/usr/local/bin/titan-teclado"]="0:0:755"
+  ["/usr/local/bin/titan-ligero"]="0:0:755"
   ["/usr/local/bin/titan-lector"]="0:0:755"
   ["/etc/sudoers.d/20-calamares"]="0:0:0440"
 )

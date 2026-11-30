@@ -739,6 +739,16 @@ case "$_sal" in *"sudo pacman -S htop"*) ok "Terminal: «orden no encontrada» d
 case "$_sal" in *"L I N U X"*) fallo "Terminal: kitty aún pinta la bienvenida" ;; *) ok "Terminal: kitty no pinta la bienvenida (solo la versión)" ;; esac
 rm -rf "$_tt"
 
+# --- Escritorio ligero sin aceleración (2026-11-29) ----------------------------
+contiene apps/titan-ligero/titan-ligero.pro '^QT \+= widgets' "Ligero: hecho con Qt Widgets (sin Qt Quick ni OpenGL)"
+no_contiene apps/titan-ligero/titan-ligero.pro 'quick' "Ligero: no depende de Qt Quick"
+contiene scripts/build-iso.sh 'build_qt_app titan-ligero' "Ligero: se compila en cada ISO"
+contiene iso/titan/profiledef.sh 'titan-ligero"\]="0:0:755"' "Ligero: ejecutable en la ISO"
+contiene iso/titan/airootfs/usr/local/bin/titan-sesion 'usar_ligero' "Ligero: la sesión lo arranca si se activa"
+contiene iso/titan/airootfs/usr/local/bin/titan-sesion 'fallo 3 veces; se usa el escritorio normal' "Ligero: si falla, vuelve al escritorio normal"
+contiene apps/titan-ligero/src/dock.cpp 'dock_pinned.json' "Ligero: el Dock comparte las apps fijadas con titan-shell"
+contiene apps/titan-ligero/src/fondo.cpp 'setScaledSize' "Ligero: la foto del fondo se lee ya a la medida de la pantalla"
+
 echo -e "${AZUL}=== RESUMEN ===${SC}"
 echo "Correctas: ${exitos}   Avisos: ${avisos}   Fallos: ${fallos}"
 ((fallos == 0))

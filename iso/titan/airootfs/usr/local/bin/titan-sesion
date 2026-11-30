@@ -88,7 +88,40 @@ fi
 # Escritorio remoto (VNC), si se dejo activado en Ajustes > Compartir
 [ -x /usr/local/bin/titan-escritorio-remoto ] && ( sleep 3; /usr/local/bin/titan-escritorio-remoto inicio ) >/dev/null 2>&1 &
 
-# 1. Fondo de pantalla (capa LayerBackground) con autorecuperacion
+# 1. Escritorio ligero (titan-ligero) para equipos sin aceleracion grafica:
+#    Qt Widgets dibujado por el procesador, sin Qt Quick ni OpenGL. De momento
+#    se activa a mano (Ajustes lo hara cuando tenga menu de inicio y avisos):
+#      ~/.config/titan/escritorio.conf con ESCRITORIO=ligero, o
+#      TITAN_ESCRITORIO=ligero en el entorno.
+#    Si se cierra solo, se vuelve a abrir; si falla 3 veces en un minuto, se
+#    pasa al escritorio normal para no dejar la sesion sin barra ni Dock.
+usar_ligero() {
+    [ -x /usr/local/bin/titan-ligero ] || return 1
+    [ "${TITAN_ESCRITORIO:-}" = "ligero" ] && return 0
+    grep -qs '^ESCRITORIO=ligero$' "${XDG_CONFIG_HOME:-$HOME/.config}/titan/escritorio.conf"
+}
+
+lanzar_titan_ligero() {
+    fallos=0
+    inicio=$(date +%s)
+    while :; do
+        /usr/local/bin/titan-ligero >>"$registros/titan-ligero.log" 2>&1
+        # Se cerro la sesion (ya no esta el compositor): no relanzar nada
+        [ -S "${XDG_RUNTIME_DIR:-/tmp}/${WAYLAND_DISPLAY:-wayland-0}" ] || return
+        ahora=$(date +%s)
+        if [ $((ahora - inicio)) -gt 60 ]; then fallos=0; inicio=$ahora; fi
+        fallos=$((fallos + 1))
+        if [ "$fallos" -ge 3 ]; then
+            echo "Aviso: titan-ligero fallo 3 veces; se usa el escritorio normal." >> "$registros/titan-ligero.log"
+            (lanzar_titan_desktop) &
+            lanzar_titan_shell
+            return
+        fi
+        sleep 1
+    done
+}
+
+# 1b. Fondo de pantalla (capa LayerBackground) con autorecuperacion
 lanzar_titan_desktop() {
     if [ -x /usr/local/bin/titan-desktop ] || command -v titan-desktop >/dev/null 2>&1; then
         /usr/local/bin/titan-desktop --escritorio >"$registros/titan-desktop.log" 2>&1
@@ -99,7 +132,6 @@ lanzar_titan_desktop() {
         fi
     fi
 }
-(lanzar_titan_desktop) &
 
 # 2. Inti OS Shell (TopBar, Dock flotante, Iconos y Launchpad) con autorecuperacion
 lanzar_titan_shell() {
@@ -112,7 +144,12 @@ lanzar_titan_shell() {
         fi
     fi
 }
-(lanzar_titan_shell) &
+if usar_ligero; then
+    (lanzar_titan_ligero) &
+else
+    (lanzar_titan_desktop) &
+    (lanzar_titan_shell) &
+fi
 
 # 3. Exportar variables de entorno en segundo plano para terminales y servicios
 (
