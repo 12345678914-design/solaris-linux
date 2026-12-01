@@ -57,7 +57,7 @@ fi
 # 1. Paquetes de Inti
 rm -rf "${trabajo}"
 mkdir -p "${trabajo}" "${salida}"
-cp "${raiz}/paquetes/inti/PKGBUILD" "${trabajo}/"
+cp "${raiz}"/paquetes/inti/PKGBUILD "${raiz}"/paquetes/inti/*.install "${trabajo}/"
 (
   cd "${trabajo}"
   INTI_RAIZ="${raiz}" INTI_VERSION="${version}" PKGDEST="${trabajo}/hechos" \

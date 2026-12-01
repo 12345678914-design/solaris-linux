@@ -42,6 +42,58 @@ $(printf '%b' "$lineas" | sed 's/$/\\/' | sed '$ s/\\$//')" "$wf"
     mkdir -p "$(dirname "$hecho")" && : > "$hecho"
 fi
 
+# 0.0b Win+Tab pasa a la Vista de tareas de Inti (antes era el scale de
+#      Wayfire, que sigue en Ctrl+Arriba). Una sola vez por cuenta.
+hecho="${XDG_CONFIG_HOME:-$HOME/.config}/titan/migracion-tareas-1"
+if [ ! -e "$hecho" ]; then
+    [ -f "$wf" ] && sed -i 's/^toggle = <ctrl> KEY_UP | <super> KEY_TAB$/toggle = <ctrl> KEY_UP/' "$wf"
+    rc="${XDG_CONFIG_HOME:-$HOME/.config}/labwc/rc.xml"
+    if [ -f "$rc" ] && ! grep -q 'key="W-Tab"' "$rc" && grep -q '</keyboard>' "$rc"; then
+        sed -i '0,/<\/keyboard>/s|^\( *\)</keyboard>|\1  <keybind key="W-Tab"><action name="Execute" command="titan-shell --toggle-workspaces" /></keybind>\n\1</keyboard>|' "$rc"
+    fi
+    mkdir -p "$(dirname "$hecho")" && : > "$hecho"
+fi
+
+# 0.0c Cuando una actualizacion (paquete inti-config) trae un wayfire.ini
+#      nuevo en /etc/skel, se anaden a la cuenta las claves que le faltan
+#      (atajos, opciones de plugins...). Nunca cambia ni borra las suyas, y
+#      solo se hace una vez por cada version del fichero de /etc/skel.
+skel=/etc/skel/.config/wayfire.ini
+if [ -f "$wf" ] && [ -f "$skel" ]; then
+    huella="$(md5sum "$skel" | cut -c1-32)"
+    marca="${XDG_CONFIG_HOME:-$HOME/.config}/titan/wayfire-skel"
+    if [ "$(cat "$marca" 2>/dev/null)" != "$huella" ]; then
+        nuevo="$(mktemp)" && awk '
+            function clave(l) { sub(/^[ \t]+/, "", l); if (l ~ /^[#;]/ || l !~ /=/) return ""; sub(/[ \t]*=.*/, "", l); return l }
+            FNR == NR {                                  # 1.º: /etc/skel
+                if ($0 ~ /^\[.*\]/) { s = $0; if (!(s in visto)) { visto[s] = 1; orden[++n] = s } next }
+                k = clave($0); if (k != "") { valor[s, k] = $0; claves[s] = claves[s] SUBSEP k }
+                next
+            }
+            {                                            # 2.º: la cuenta
+                if ($0 ~ /^\[.*\]/) { s = $0; tiene[s] = 1 }
+                else { k = clave($0); if (k != "") hay[s, k] = 1 }
+                lineas[++m] = $0; sec[m] = s
+            }
+            function faltan(s,   r, i, t, k) {
+                r = ""; t = split(claves[s], ks, SUBSEP)
+                for (i = 2; i <= t; i++) { k = ks[i]; if (!((s, k) in hay) && !((s, k) in puesto)) { r = r valor[s, k] "\n"; puesto[s, k] = 1 } }
+                return r
+            }
+            END {
+                for (i = 1; i <= m; i++) {
+                    print lineas[i]
+                    # al final de cada seccion (antes de la siguiente o del fichero)
+                    if (i == m || (lineas[i + 1] ~ /^\[.*\]/)) { f = faltan(sec[i]); if (f != "") printf "%s", f }
+                }
+                for (j = 1; j <= n; j++)
+                    if (!(orden[j] in tiene)) { f = faltan(orden[j]); if (f != "") printf "\n%s\n%s", orden[j], f }
+            }' "$skel" "$wf" > "$nuevo" && [ -s "$nuevo" ] && ! cmp -s "$nuevo" "$wf" && cat "$nuevo" > "$wf"
+        rm -f "$nuevo"
+        mkdir -p "$(dirname "$marca")" && printf '%s\n' "$huella" > "$marca"
+    fi
+fi
+
 # 0. Servidor de audio PipeWire y WirePlumber (Hardware real y emulado)
 if command -v pipewire >/dev/null 2>&1; then
     pgrep -u "$(id -u)" -x pipewire >/dev/null 2>&1 || pipewire &

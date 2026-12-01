@@ -776,6 +776,9 @@ contiene apps/titan-ligero/src/vistatareas.cpp 'Escribe para buscar una ventana'
 contiene apps/titan-ligero/src/fondo.cpp 'DesktopLocation' "Ligero: iconos de la carpeta Escritorio"
 contiene apps/titan-ligero/src/main.cpp 'tecla escritorio' "Ligero: Win+D muestra el escritorio"
 contiene apps/titan-greeter/qml/Greeter.qml 'tienen la sesión abierta' "Greeter: Cambiar de usuario con la lista de cuentas en la tarjeta de cristal"
+contiene paquetes/inti/PKGBUILD 'package_inti-config()' "Repositorio: la configuración del sistema también se actualiza (inti-config)"
+contiene paquetes/inti/PKGBUILD 'backup=("${_config[@]}")' "Repositorio: los cambios a mano en /etc se respetan (.pacnew)"
+contiene iso/titan/airootfs/usr/local/bin/titan-sesion 'wayfire-skel' "Cuentas ya creadas: reciben los atajos nuevos de wayfire.ini"
 contiene apps/titan-common/TitanRecientes.h 'recently-used.xbel' "Amanecer: recientes compartidos por titan-shell y titan-ligero"
 
 echo -e "${AZUL}=== RESUMEN ===${SC}"

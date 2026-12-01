@@ -1,0 +1,8 @@
+# Tras actualizar la configuración de Inti: que systemd vea los servicios
+# cambiados, dconf los valores nuevos y polkit sus reglas (las lee solo).
+_aplicar() {
+  systemctl daemon-reload >/dev/null 2>&1 || true
+  command -v dconf >/dev/null && dconf update >/dev/null 2>&1 || true
+}
+post_install() { _aplicar; }
+post_upgrade() { _aplicar; }

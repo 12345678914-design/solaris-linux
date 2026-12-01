@@ -9,7 +9,7 @@
 # la ISO los registra con 'pacman -U --dbonly' sin volver a copiarlos.
 
 pkgbase=inti
-pkgname=(inti-apps inti-herramientas inti-wayfire-plugins inti-tema inti-os)
+pkgname=(inti-apps inti-herramientas inti-wayfire-plugins inti-tema inti-config inti-os)
 pkgver=${INTI_VERSION:-1.8.0}
 pkgrel=1
 pkgdesc="Inti OS"
@@ -37,6 +37,44 @@ _solo_live() {
   esac
   return 1
 }
+
+# Configuración del sistema que es de Inti (inti-config). Solo ficheros que
+# no son de ningún paquete de Arch y que el instalador no cambia por equipo
+# (teclado, idioma, greetd/config.toml, mkinitcpio...). Fuera también lo que
+# es solo del live: autologin de tty1/ttyS0, 49-titan-live.rules e instalar.
+# Van en backup=(): si alguien los cambia a mano, pacman deja .pacnew en vez
+# de pisarlos. ~/.config de cuentas ya creadas no lo toca ningún paquete: lo
+# pone al día titan-sesion (migraciones de una sola vez).
+_config=()
+_config_lista() {
+  local patron f
+  for patron in \
+      'etc/dconf/db/local.d/*' etc/dconf/profile/user \
+      etc/firefox/policies/policies.json etc/thunderbird/policies/policies.json \
+      etc/fonts/local.conf etc/greetd/cambio.toml etc/modprobe.d/nvidia.conf \
+      'etc/NetworkManager/dispatcher.d/*' etc/pam.d/titan-usuarios \
+      etc/polkit-1/rules.d/10-titan-storage.rules etc/polkit-1/rules.d/20-titan-networkmanager.rules \
+      etc/polkit-1/rules.d/50-titan-cambiar-usuario.rules \
+      etc/profile.d/10-titan.sh etc/profile.d/15-titan-grafico.sh etc/profile.d/20-titan-scrollback.sh \
+      etc/sysctl.d/99-zram-tweaks.conf etc/systemd/oomd.conf.d/10-titan.conf \
+      etc/systemd/zram-generator.conf 'etc/systemd/system/titan-*' \
+      etc/systemd/system/pkgfile-update.timer.d/inti.conf 'etc/systemd/system/-.slice.d/10-titan-oomd.conf' \
+      'etc/systemd/system/user@.service.d/10-titan-oomd.conf' 'etc/systemd/user/titan-*' \
+      etc/titan/actualizaciones.conf etc/tmux.conf \
+      etc/xdg/autostart/titan-bienvenida.desktop etc/xdg/foot/foot.ini etc/xdg/gtk-3.0/settings.ini \
+      etc/xdg/gtk-4.0/settings.ini etc/xdg/kitty/kitty.conf etc/xdg/mimeapps.list \
+      etc/xdg/xdg-desktop-portal-wlr/config; do
+    for f in "${_raiz}"/${patron}; do
+      [[ -f "$f" ]] && _config+=("${f#"${_raiz}/"}")
+    done
+  done
+  # Valores por defecto de las cuentas NUEVAS (.bashrc es del paquete bash;
+  # Escritorio/ lleva el acceso del instalador, que es solo del live)
+  while IFS= read -r -d '' f; do
+    _config+=("${f#"${_raiz}/"}")
+  done < <(find "${_raiz}/etc/skel/.config" -type f -print0 2>/dev/null | sort -z)
+}
+_config_lista
 
 # Versión de Qt de este equipo (6.12.0-5.1 -> 6.12)
 _qt="$(pacman -Q qt6-base 2>/dev/null | awk '{split($2, v, "."); print v[1] "." v[2]}')"
@@ -73,9 +111,26 @@ package_inti-herramientas() {
     _poner 644 "$f"
   done
   # Entradas del menú propias (la de ONLYOFFICE es del paquete de ONLYOFFICE)
-  for f in usr/share/applications/titan-*.desktop usr/share/applications/mimeapps.list; do
+  for f in usr/share/applications/titan-*.desktop usr/share/applications/inti-*.desktop \
+           usr/share/applications/mimeapps.list; do
     _solo_live "$f" && continue
     _poner 644 "$f"
+  done
+  # Manual de Inti (Ayuda)
+  for f in usr/share/doc/inti/*; do _poner 644 "$f"; done
+}
+
+package_inti-config() {
+  pkgdesc="Inti OS: configuración del sistema (sesión, terminal, GTK, polkit, servicios, valores de cuentas nuevas)"
+  depends=('inti-herramientas')
+  backup=("${_config[@]}")
+  install=inti-config.install
+  local f modo
+  cd "${_raiz}"
+  for f in "${_config[@]}"; do
+    modo=644
+    [[ -x "$f" ]] && modo=755
+    _poner "$modo" "$f"
   done
 }
 
@@ -103,5 +158,5 @@ package_inti-tema() {
 
 package_inti-os() {
   pkgdesc="Inti OS: todo lo propio del sistema (paquete que reúne los demás)"
-  depends=('inti-apps' 'inti-herramientas' 'inti-wayfire-plugins' 'inti-tema')
+  depends=('inti-apps' 'inti-herramientas' 'inti-wayfire-plugins' 'inti-tema' 'inti-config')
 }
