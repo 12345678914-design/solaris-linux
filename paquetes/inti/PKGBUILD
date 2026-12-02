@@ -60,7 +60,7 @@ _config_lista() {
       etc/systemd/zram-generator.conf 'etc/systemd/system/titan-*' \
       etc/systemd/system/pkgfile-update.timer.d/inti.conf 'etc/systemd/system/-.slice.d/10-titan-oomd.conf' \
       'etc/systemd/system/user@.service.d/10-titan-oomd.conf' 'etc/systemd/user/titan-*' \
-      etc/titan/actualizaciones.conf etc/tmux.conf \
+      etc/titan/actualizaciones.conf etc/tmux.conf etc/grub.d/11_inti-anterior \
       etc/xdg/autostart/titan-bienvenida.desktop etc/xdg/foot/foot.ini etc/xdg/gtk-3.0/settings.ini \
       etc/xdg/gtk-4.0/settings.ini etc/xdg/kitty/kitty.conf etc/xdg/mimeapps.list \
       etc/xdg/xdg-desktop-portal-wlr/config; do
@@ -107,7 +107,7 @@ package_inti-herramientas() {
   done
   for f in usr/lib/titan/*; do _poner 755 "$f"; done
   for f in usr/lib/tmpfiles.d/titan-*.conf usr/share/polkit-1/actions/*.policy \
-           usr/share/xdg-desktop-portal/*.conf; do
+           usr/share/libalpm/hooks/*-inti-*.hook usr/share/xdg-desktop-portal/*.conf; do
     _poner 644 "$f"
   done
   # Entradas del menú propias (la de ONLYOFFICE es del paquete de ONLYOFFICE)

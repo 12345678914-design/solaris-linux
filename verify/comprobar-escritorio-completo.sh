@@ -779,6 +779,9 @@ contiene apps/titan-greeter/qml/Greeter.qml 'tienen la sesión abierta' "Greeter
 contiene paquetes/inti/PKGBUILD 'package_inti-config()' "Repositorio: la configuración del sistema también se actualiza (inti-config)"
 contiene paquetes/inti/PKGBUILD 'backup=\("\$\{_config' "Repositorio: los cambios a mano en /etc se respetan (.pacnew)"
 contiene iso/titan/airootfs/usr/local/bin/titan-sesion 'wayfire-skel' "Cuentas ya creadas: reciben los atajos nuevos de wayfire.ini"
+contiene iso/titan/airootfs/usr/share/libalpm/hooks/60-inti-nucleo-anterior.hook 'Target = linux-titanlinux' "Núcleo: se guarda el anterior al actualizar (como Fedora)"
+contiene iso/titan/airootfs/etc/grub.d/11_inti-anterior 'núcleo anterior' "Núcleo: entrada «núcleo anterior» en el menú de arranque"
+contiene paquetes/inti/PKGBUILD 'libalpm/hooks' "Núcleo: los ganchos van en el paquete inti-herramientas"
 contiene apps/titan-common/TitanRecientes.h 'recently-used.xbel' "Amanecer: recientes compartidos por titan-shell y titan-ligero"
 
 echo -e "${AZUL}=== RESUMEN ===${SC}"

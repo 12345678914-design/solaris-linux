@@ -1,0 +1,43 @@
+#! /bin/sh
+# Inti OS: entrada «Inti OS (núcleo anterior X)» en el menú de arranque.
+# El núcleo la guarda /usr/lib/titan/titan-nucleo-anterior al actualizar.
+# Mismos parámetros que la entrada normal (10_linux): raíz, subvolumen de
+# btrfs, cifrado (va en GRUB_CMDLINE_LINUX) y Plymouth.
+set -e
+
+prefix="/usr"
+exec_prefix="/usr"
+datarootdir="/usr/share"
+. "${pkgdatadir:-/usr/share/grub}/grub-mkconfig_lib"
+
+dir=/boot/inti-anterior
+[ -f "$dir/vmlinuz" ] && [ -f "$dir/initramfs.img" ] || exit 0
+version="$(cat "$dir/version" 2>/dev/null || true)"
+
+if [ "x${GRUB_DEVICE_UUID}" = "x" ] || [ "x${GRUB_DISABLE_LINUX_UUID}" = "xtrue" ] ||
+   ! test -e "/dev/disk/by-uuid/${GRUB_DEVICE_UUID}" ||
+   uses_abstraction "${GRUB_DEVICE}" lvm; then
+    raiz="${GRUB_DEVICE}"
+else
+    raiz="UUID=${GRUB_DEVICE_UUID}"
+fi
+opciones="${GRUB_CMDLINE_LINUX}"
+case x"$GRUB_FS" in
+    xbtrfs)
+        sub="$(make_system_path_relative_to_its_root /)"
+        sub="${sub#/}"
+        [ "x${sub}" != x ] && opciones="rootflags=subvol=${sub} ${opciones}"
+        ;;
+esac
+rel="$(make_system_path_relative_to_its_root "$dir")"
+
+gettext_printf "Añadiendo el núcleo anterior: %s\n" "${version}" >&2
+echo "menuentry 'Inti OS (núcleo anterior ${version})' --class inti --class gnu-linux --class os {"
+echo "	load_video"
+echo "	set gfxpayload=keep"
+echo "	insmod gzio"
+prepare_grub_to_access_device "${GRUB_DEVICE_BOOT}" | sed -e "s/^/	/"
+echo "	echo 'Cargando el núcleo anterior ${version}...'"
+echo "	linux ${rel}/vmlinuz root=${raiz} rw ${opciones} ${GRUB_CMDLINE_LINUX_DEFAULT}"
+echo "	initrd ${rel}/initramfs.img"
+echo "}"

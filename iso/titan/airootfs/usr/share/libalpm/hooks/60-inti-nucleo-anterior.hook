@@ -1,0 +1,10 @@
+# Inti OS: guarda el núcleo actual antes de actualizarlo (núcleo anterior)
+[Trigger]
+Operation = Upgrade
+Type = Package
+Target = linux-titanlinux
+
+[Action]
+Description = Guardando el núcleo actual como «núcleo anterior»...
+When = PreTransaction
+Exec = /usr/lib/titan/titan-nucleo-anterior antes

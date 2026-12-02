@@ -1,0 +1,11 @@
+# Inti OS: tras actualizar el núcleo (y su initramfs, gancho 90-mkinitcpio),
+# el que había queda en el menú de arranque como «núcleo anterior»
+[Trigger]
+Operation = Upgrade
+Type = Package
+Target = linux-titanlinux
+
+[Action]
+Description = Añadiendo el núcleo anterior al menú de arranque...
+When = PostTransaction
+Exec = /usr/lib/titan/titan-nucleo-anterior despues
