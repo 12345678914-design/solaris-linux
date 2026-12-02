@@ -367,6 +367,13 @@ Rectangle {
     // Usuario y contraseña de una carpeta compartida de otro equipo (Red)
     Connections {
         target: finderBackend
+        function onClaveComprimido(ruta, fallida) {
+            claveDialog.ruta = ruta
+            claveDialog.fallida = fallida
+            claveEntrada.text = ""
+            claveDialog.open()
+            claveEntrada.forceActiveFocus()
+        }
         function onCredencialesRed(mensaje, usuario, dominio, anonimoPosible) {
             credDialog.mensaje = mensaje
             credDialog.anonimoPosible = anonimoPosible
@@ -451,6 +458,84 @@ Rectangle {
             }
         }
     }
+    // Archivo comprimido con contraseña
+    Popup {
+        id: claveDialog
+        property string ruta: ""
+        property bool fallida: false
+        function aceptar() {
+            if (claveEntrada.text === "") return
+            const c = claveEntrada.text
+            claveEntrada.text = ""
+            close()
+            finderBackend.extraer(ruta, c)
+        }
+        onClosed: claveEntrada.text = ""
+        anchors.centerIn: parent
+        width: 360
+        modal: true
+        closePolicy: Popup.CloseOnEscape
+        padding: 20
+        background: Rectangle {
+            color: theme.isDark ? "#24252a" : "#ffffff"
+            radius: 14
+            border.color: theme.glassBorder
+            border.width: 1
+        }
+        contentItem: Column {
+            id: colClave
+            spacing: 10
+            Text {
+                text: "Este archivo tiene contraseña"
+                color: theme.contentTextPrimary
+                font.pixelSize: 14; font.bold: true
+            }
+            Text {
+                width: colClave.width
+                wrapMode: Text.Wrap
+                text: claveDialog.fallida ? "La contraseña no es correcta. Vuelve a intentarlo."
+                                          : "Escribe la contraseña para extraer «" + claveDialog.ruta.split("/").pop() + "»."
+                color: claveDialog.fallida ? "#ff453a" : theme.contentTextSecondary
+                font.pixelSize: 11
+            }
+            Rectangle {
+                width: colClave.width; height: 32; radius: 6
+                color: theme.isDark ? "#1a1b1f" : "#f5f5f7"
+                border.color: claveEntrada.activeFocus ? theme.accent : theme.glassBorder
+                border.width: claveEntrada.activeFocus ? 2 : 1
+                TextField {
+                    id: claveEntrada
+                    anchors.fill: parent; anchors.leftMargin: 8; anchors.rightMargin: 8
+                    placeholderText: "Contraseña"
+                    echoMode: TextInput.Password
+                    color: theme.contentTextPrimary
+                    font.pixelSize: 12
+                    background: null
+                    verticalAlignment: Text.AlignVCenter
+                    Keys.onReturnPressed: claveDialog.aceptar()
+                    Keys.onEnterPressed: claveDialog.aceptar()
+                }
+            }
+            Row {
+                anchors.right: parent.right
+                spacing: 8
+                Repeater {
+                    model: [ { t: "Cancelar", ok: false }, { t: "Extraer", ok: true } ]
+                    delegate: Rectangle {
+                        required property var modelData
+                        width: etiquetaClave.implicitWidth + 26; height: 28; radius: 6
+                        color: modelData.ok ? theme.accent
+                               : (zonaClave.containsMouse ? (theme.isDark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.08)) : (theme.isDark ? "#2e2f36" : "#f5f5f7"))
+                        border.color: modelData.ok ? "transparent" : theme.glassBorder
+                        Text { id: etiquetaClave; anchors.centerIn: parent; text: modelData.t; color: modelData.ok ? "white" : theme.contentTextPrimary; font.pixelSize: 12 }
+                        MouseArea { id: zonaClave; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                    onClicked: modelData.ok ? claveDialog.aceptar() : claveDialog.close() }
+                    }
+                }
+            }
+        }
+    }
+
     component CampoCred: Rectangle {
         property alias campo: entrada
         property alias text: entrada.text
@@ -1011,8 +1096,10 @@ Rectangle {
             if (finderBackend.puedeEscribir) {
                 if (n === 1 && finderBackend.esComprimido(selectedPaths[0]))
                     o.push({ t: "Extraer aquí", i: "⇲", a: function () { finderBackend.extraer(fileListRoot.selectedPaths[0]) } })
-                o.push({ t: (n === 1 ? "Comprimir «" + fileListRoot.nombreCorto(selectedPaths[0]) + "»" : "Comprimir " + n + " elementos"), i: "⊞",
-                         a: function () { finderBackend.comprimir(fileListRoot.objetivo()) } })
+                o.push({ t: (n === 1 ? "Comprimir «" + fileListRoot.nombreCorto(selectedPaths[0]) + "» en .zip" : "Comprimir " + n + " elementos en .zip"), i: "⊞",
+                         a: function () { finderBackend.comprimir(fileListRoot.objetivo(), "zip") } })
+                o.push({ t: "Comprimir en .7z (más pequeño)", i: "⊞",
+                         a: function () { finderBackend.comprimir(fileListRoot.objetivo(), "7z") } })
             }
             o.push({ sep: true })
             if (n === 1) {

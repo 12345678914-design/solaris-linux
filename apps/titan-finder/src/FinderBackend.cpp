@@ -1418,7 +1418,7 @@ QVariantMap FinderBackend::getFileProperties(const QString &path)
 void FinderBackend::refreshDevices()
 {
     QProcess proc;
-    proc.start(QStringLiteral("lsblk"), {QStringLiteral("-J"), QStringLiteral("-o"), QStringLiteral("NAME,KNAME,LABEL,MOUNTPOINT,SIZE,TYPE,TRAN,RM,HOTPLUG,FSTYPE,MODEL")});
+    proc.start(QStringLiteral("lsblk"), {QStringLiteral("-J"), QStringLiteral("-o"), QStringLiteral("NAME,KNAME,PKNAME,LABEL,MOUNTPOINT,SIZE,TYPE,TRAN,RM,HOTPLUG,FSTYPE,PARTTYPE,MODEL")});
     if (!proc.waitForFinished(1200)) {
         return;
     }
@@ -1449,6 +1449,17 @@ void FinderBackend::refreshDevices()
         if (kname.startsWith(QStringLiteral("zram")) || kname.startsWith(QStringLiteral("loop")) || mountpoint == QStringLiteral("[SWAP]")) {
             return;
         }
+        // Lo que no es para abrir: arranque (EFI, /boot), reservada de
+        // Windows, BIOS boot, swap, cifradas sin abrir y sin formato
+        static const QStringList tiposOcultos = {
+            QStringLiteral("c12a7328-f81f-11d2-ba4b-00a0c93ec93b"),   // EFI
+            QStringLiteral("e3c9e316-0b5c-4db8-817d-f92df00215ae"),   // reservada de Microsoft
+            QStringLiteral("21686148-6449-6e6f-744e-656564454649"),   // BIOS boot
+            QStringLiteral("de94bba4-06d1-4d40-a16a-bfd50179d6ac")};  // recuperación de Windows
+        const QString parttype = obj[QStringLiteral("parttype")].toString().toLower();
+        if (tiposOcultos.contains(parttype) || mountpoint.startsWith(QStringLiteral("/boot")) || mountpoint == QStringLiteral("/efi")
+            || fstype == QStringLiteral("swap") || fstype == QStringLiteral("crypto_LUKS") || (type == QStringLiteral("part") && fstype.isEmpty()))
+            return;
 
         bool isUsb = parentIsUsb || (tran == QStringLiteral("usb") || rm || hotplug);
 
@@ -1460,6 +1471,11 @@ void FinderBackend::refreshDevices()
             dev[QStringLiteral("isUsb")] = isUsb;
             dev[QStringLiteral("size")] = size;
             dev[QStringLiteral("fsType")] = fstype;
+            const QString pk = obj[QStringLiteral("pkname")].toString();
+            dev[QStringLiteral("disco")] = pk.isEmpty() ? devNode : QStringLiteral("/dev/") + pk;
+            // Las del propio sistema no se expulsan
+            dev[QStringLiteral("isSystem")] = mountpoint == QStringLiteral("/") || mountpoint == QStringLiteral("/home")
+                || mountpoint == QStringLiteral("/var") || mountpoint == QStringLiteral("/usr");
 
             bool isMounted = !mountpoint.isEmpty() && QFile::exists(mountpoint);
             dev[QStringLiteral("isMounted")] = isMounted;
@@ -1511,99 +1527,128 @@ void FinderBackend::refreshDevices()
     }
 }
 
-bool FinderBackend::mountDevice(const QString &deviceNode)
+// ---------------------------------------------------------------- discos
+//
+// Montar y expulsar con udisks2. Una memoria USB se abre sin preguntar (regla
+// 10-titan-storage de polkit); un disco interno o de otro sistema pide la
+// contraseña de administrador en la ventana «Por tu seguridad…» de
+// titan-polkit. Nunca sudo: solo se aceptan dispositivos de la lista de
+// lsblk, y todo va sin bloquear la ventana mientras se escribe la clave.
+
+namespace {
+QString puntoDeMontaje(const QString &dispositivo)
 {
-    if (deviceNode.isEmpty()) return false;
-
-    // Regla de seguridad: montar solo bajo demanda cuando el usuario da clic una vez
-    QProcess proc;
-    proc.start(QStringLiteral("udisksctl"), {QStringLiteral("mount"), QStringLiteral("-b"), deviceNode, QStringLiteral("--no-user-interaction")});
-    if (proc.waitForFinished(5000) && proc.exitCode() == 0) {
-        refreshDevices();
-        return true;
+    const QString real = QFileInfo(dispositivo).canonicalFilePath();
+    for (const QStorageInfo &v : QStorageInfo::mountedVolumes()) {
+        const QString d = QString::fromLocal8Bit(v.device());
+        if (d == dispositivo || (!real.isEmpty() && QFileInfo(d).canonicalFilePath() == real))
+            return v.rootPath();
     }
-
-    QString kname = QFileInfo(deviceNode).fileName();
-    QString user = qgetenv("USER");
-    if (user.isEmpty()) user = QStringLiteral("titan");
-    QString userMediaDir = QStringLiteral("/run/media/") + user + QStringLiteral("/") + kname;
-    QDir().mkpath(userMediaDir);
-
-    QProcess sudoMount;
-    sudoMount.start(QStringLiteral("sudo"), {QStringLiteral("-n"), QStringLiteral("mount"), QStringLiteral("-o"), QStringLiteral("nodev,nosuid"), deviceNode, userMediaDir});
-    if (sudoMount.waitForFinished(3000) && sudoMount.exitCode() == 0) {
-        refreshDevices();
-        return true;
-    }
-    return false;
+    return QString();
 }
 
-bool FinderBackend::unmountDevice(const QString &deviceNode)
+QString ultimaLinea(const QByteArray &salida)
 {
-    if (deviceNode.isEmpty()) return false;
+    const QStringList l = QString::fromLocal8Bit(salida).trimmed().split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    return l.isEmpty() ? QString() : l.last().trimmed();
+}
+}
 
-    for (const QVariant &v : m_devices) {
-        QVariantMap d = v.toMap();
-        if (d[QStringLiteral("deviceNode")].toString() == deviceNode) {
-            QString mp = d[QStringLiteral("mountPoint")].toString();
-            if (!mp.isEmpty() && (m_currentPath == mp || m_currentPath.startsWith(mp + QStringLiteral("/")))) {
-                goTo(QDir::homePath());
-            }
-            break;
+QVariantMap FinderBackend::dispositivo(const QString &deviceNode) const
+{
+    for (const QVariant &v : m_devices)
+        if (v.toMap().value(QStringLiteral("deviceNode")).toString() == deviceNode)
+            return v.toMap();
+    return {};
+}
+
+bool FinderBackend::montar(const QString &deviceNode, bool abrir)
+{
+    const QVariantMap d = dispositivo(deviceNode);
+    if (d.isEmpty() || !deviceNode.startsWith(QLatin1String("/dev/")))
+        return false;
+    const QString nombre = d.value(QStringLiteral("name")).toString();
+    ponerAviso(QStringLiteral("Abriendo «%1»…").arg(nombre));
+    auto *p = new QProcess(this);
+    p->setProcessChannelMode(QProcess::MergedChannels);
+    connect(p, &QProcess::finished, this, [this, p, deviceNode, nombre, abrir](int codigo, QProcess::ExitStatus estado) {
+        p->deleteLater();
+        const QByteArray salida = p->readAll();
+        refreshDevices();
+        const QString mp = puntoDeMontaje(deviceNode);
+        if (estado == QProcess::NormalExit && (codigo == 0 || !mp.isEmpty())) {
+            ponerAviso(QString());
+            if (abrir && !mp.isEmpty())
+                goTo(mp);
+            return;
         }
-    }
-
-    QProcess proc;
-    proc.start(QStringLiteral("udisksctl"), {QStringLiteral("unmount"), QStringLiteral("-b"), deviceNode, QStringLiteral("--no-user-interaction")});
-    if (!proc.waitForFinished(4000) || proc.exitCode() != 0) {
-        QProcess sudoUmount;
-        sudoUmount.start(QStringLiteral("sudo"), {QStringLiteral("-n"), QStringLiteral("umount"), deviceNode});
-        sudoUmount.waitForFinished(3000);
-    }
-    refreshDevices();
+        if (salida.contains("NotAuthorized") || salida.contains("dismissed") || salida.contains("not authorized"))
+            ponerAviso(QStringLiteral("No se ha abierto «%1»: hace falta permiso de administrador").arg(nombre));
+        else if (salida.contains("wrong fs type") || salida.contains("unknown filesystem"))
+            ponerAviso(QStringLiteral("«%1» tiene un formato que este equipo no sabe leer").arg(nombre));
+        else
+            ponerAviso(QStringLiteral("No se ha podido abrir «%1»: %2").arg(nombre, ultimaLinea(salida)));
+    });
+    p->start(QStringLiteral("udisksctl"), {QStringLiteral("mount"), QStringLiteral("-b"), deviceNode});
     return true;
+}
+
+bool FinderBackend::mountDevice(const QString &deviceNode)
+{
+    return montar(deviceNode, false);
 }
 
 bool FinderBackend::mountAndOpen(const QString &deviceNode)
 {
-    for (const QVariant &v : m_devices) {
-        QVariantMap d = v.toMap();
-        if (d[QStringLiteral("deviceNode")].toString() == deviceNode && d[QStringLiteral("isMounted")].toBool()) {
-            QString mp = d[QStringLiteral("mountPoint")].toString();
-            if (!mp.isEmpty() && QDir(mp).exists()) {
-                goTo(mp);
-                return true;
-            }
-        }
+    const QString mp = puntoDeMontaje(deviceNode);
+    if (!mp.isEmpty()) {
+        goTo(mp);
+        return true;
     }
+    return montar(deviceNode, true);
+}
 
-    if (mountDevice(deviceNode)) {
+bool FinderBackend::unmountDevice(const QString &deviceNode)
+{
+    const QVariantMap d = dispositivo(deviceNode);
+    if (d.isEmpty() || !deviceNode.startsWith(QLatin1String("/dev/")))
+        return false;
+    const QString mp = puntoDeMontaje(deviceNode);
+    if (!mp.isEmpty() && (m_currentPath == mp || m_currentPath.startsWith(mp + QLatin1Char('/'))))
+        goTo(QDir::homePath());
+    const QString nombre = d.value(QStringLiteral("name")).toString();
+    const bool usb = d.value(QStringLiteral("isUsb")).toBool();
+    const QString disco = d.value(QStringLiteral("disco")).toString();
+    ponerAviso(QStringLiteral("Expulsando «%1»…").arg(nombre));
+    auto *p = new QProcess(this);
+    p->setProcessChannelMode(QProcess::MergedChannels);
+    connect(p, &QProcess::finished, this, [this, p, deviceNode, nombre, usb, disco](int codigo, QProcess::ExitStatus estado) {
+        p->deleteLater();
+        const QByteArray salida = p->readAll();
+        if (estado != QProcess::NormalExit || codigo != 0) {
+            refreshDevices();
+            if (salida.contains("busy"))
+                ponerAviso(QStringLiteral("No se puede expulsar «%1»: algún programa la está usando. Ciérralo y vuelve a intentarlo").arg(nombre));
+            else
+                ponerAviso(QStringLiteral("No se ha podido expulsar «%1»: %2").arg(nombre, ultimaLinea(salida)));
+            return;
+        }
+        // Memoria USB: también se apaga (como «Quitar hardware de forma
+        // segura» de Windows), si no queda otra partición suya abierta
+        bool otraAbierta = false;
         for (const QVariant &v : m_devices) {
-            QVariantMap d = v.toMap();
-            if (d[QStringLiteral("deviceNode")].toString() == deviceNode && d[QStringLiteral("isMounted")].toBool()) {
-                QString mp = d[QStringLiteral("mountPoint")].toString();
-                if (!mp.isEmpty() && QDir(mp).exists()) {
-                    goTo(mp);
-                    return true;
-                }
-            }
+            const QVariantMap o = v.toMap();
+            if (o.value(QStringLiteral("disco")).toString() == disco && o.value(QStringLiteral("deviceNode")).toString() != deviceNode
+                && !puntoDeMontaje(o.value(QStringLiteral("deviceNode")).toString()).isEmpty())
+                otraAbierta = true;
         }
-
-        QFile mounts(QStringLiteral("/proc/mounts"));
-        if (mounts.open(QIODevice::ReadOnly | QIODevice::Text)) {
-            while (!mounts.atEnd()) {
-                QString line = QString::fromUtf8(mounts.readLine());
-                if (line.startsWith(deviceNode + QLatin1Char(' '))) {
-                    QStringList parts = line.split(QLatin1Char(' '));
-                    if (parts.size() >= 2) {
-                        goTo(parts.at(1));
-                        return true;
-                    }
-                }
-            }
-        }
-    }
-    return false;
+        if (usb && !disco.isEmpty() && !otraAbierta)
+            QProcess::startDetached(QStringLiteral("udisksctl"), {QStringLiteral("power-off"), QStringLiteral("-b"), disco});
+        refreshDevices();
+        ponerAviso(usb ? QStringLiteral("Ya puedes retirar «%1»").arg(nombre) : QStringLiteral("«%1» se ha cerrado").arg(nombre));
+    });
+    p->start(QStringLiteral("udisksctl"), {QStringLiteral("unmount"), QStringLiteral("-b"), deviceNode});
+    return true;
 }
 
 // ---------------------------------------------------------------- menú contextual

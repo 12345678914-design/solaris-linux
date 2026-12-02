@@ -553,13 +553,48 @@ QString extComprimido(const QString &nombre)
 {
     static const QStringList exts = {
         QStringLiteral("tar.gz"), QStringLiteral("tar.xz"), QStringLiteral("tar.zst"), QStringLiteral("tar.bz2"),
-        QStringLiteral("tgz"), QStringLiteral("txz"), QStringLiteral("tbz2"), QStringLiteral("tar"),
-        QStringLiteral("zip"), QStringLiteral("7z"), QStringLiteral("rar")};
+        QStringLiteral("tar.lz"), QStringLiteral("tar.lzma"),
+        QStringLiteral("tgz"), QStringLiteral("txz"), QStringLiteral("tbz2"), QStringLiteral("tzst"), QStringLiteral("tar"),
+        QStringLiteral("zip"), QStringLiteral("7z"), QStringLiteral("rar"), QStringLiteral("iso"), QStringLiteral("cab"),
+        QStringLiteral("arj"), QStringLiteral("lzh"), QStringLiteral("wim"),
+        // Un solo fichero comprimido (informe.pdf.gz -> informe.pdf)
+        QStringLiteral("gz"), QStringLiteral("xz"), QStringLiteral("bz2"), QStringLiteral("zst"), QStringLiteral("lz"),
+        QStringLiteral("lzma")};
     const QString l = nombre.toLower();
     for (const QString &e : exts)
         if (l.endsWith(QLatin1Char('.') + e) && l.size() > e.size() + 1)
             return e;
     return {};
+}
+
+// Marca que devuelve el trabajo de extraer cuando hace falta contraseña
+const QString kPideClave = QStringLiteral("\x01clave:");
+
+bool esTar(const QString &ext)
+{
+    return ext.startsWith(QLatin1String("tar")) || ext == QLatin1String("tgz") || ext == QLatin1String("txz")
+        || ext == QLatin1String("tbz2") || ext == QLatin1String("tzst");
+}
+
+// 7z con la contraseña por su entrada estándar (si el archivo no la pide, no
+// la lee). Devuelve 0 bien, 1 mal, 2 contraseña que falta o es incorrecta.
+int correr7z(const QStringList &args, const QString &clave)
+{
+    QProcess p;
+    p.setProcessChannelMode(QProcess::MergedChannels);
+    p.start(QStringLiteral("7z"), args);
+    if (!p.waitForStarted(5000))
+        return 1;
+    p.write(clave.toUtf8() + "\n");
+    p.closeWriteChannel();
+    p.waitForFinished(-1);
+    const QByteArray salida = p.readAll();
+    if (p.exitStatus() == QProcess::NormalExit && p.exitCode() == 0)
+        return 0;
+    if (salida.contains("Wrong password") || salida.contains("Cannot open encrypted archive")
+        || salida.contains("Enter password"))
+        return 2;
+    return 1;
 }
 
 bool correr(const QString &prog, const QStringList &args, const QString &dir = QString())
@@ -595,14 +630,22 @@ void FinderBackend::enFondo(const QString &mensaje, const std::function<QString(
             m_ocupado = false;
             emit ocupadoChanged();
             refresh();
-            ponerAviso(m_operacion.result());
+            const QString r = m_operacion.result();
+            if (r.startsWith(kPideClave)) {
+                ponerAviso(QString());
+                emit claveComprimido(r.mid(kPideClave.size() + 1), r.at(kPideClave.size()) == QLatin1Char('1'));
+            } else {
+                ponerAviso(r);
+            }
         });
     }
     m_operacion.setFuture(QtConcurrent::run(trabajo));
 }
 
-void FinderBackend::comprimir(const QStringList &paths0)
+void FinderBackend::comprimir(const QStringList &paths0, const QString &formato0)
 {
+    const bool siete = formato0 == QLatin1String("7z") && !QStandardPaths::findExecutable(QStringLiteral("7z")).isEmpty();
+    const QString ext = siete ? QStringLiteral(".7z") : QStringLiteral(".zip");
     if (m_ocupado) {
         ponerAviso(QStringLiteral("Espera a que termine la operación anterior"));
         return;
@@ -631,15 +674,23 @@ void FinderBackend::comprimir(const QStringList &paths0)
         const QFileInfo fi(dir + QLatin1Char('/') + nombres.first());
         base = fi.isDir() || fi.completeBaseName().isEmpty() ? fi.fileName() : fi.completeBaseName();
     }
-    const QString destino = nombreLibre(dir, QFileInfo(dir + QLatin1Char('/') + base + QStringLiteral(".zip")), false);
+    const QString destino = nombreLibre(dir, QFileInfo(dir + QLatin1Char('/') + base + ext), false);
     if (destino.isEmpty())
         return;
-    enFondo(QStringLiteral("Comprimiendo…"), [dir, nombres, destino] {
+    enFondo(QStringLiteral("Comprimiendo…"), [dir, nombres, destino, siete] {
         // Primero a un nombre oculto: si falla a medias no queda un .zip roto
         const QString tmp = dir + QStringLiteral("/.") + QFileInfo(destino).fileName() + QStringLiteral(".parte");
-        QStringList args = {QStringLiteral("--format"), QStringLiteral("zip"), QStringLiteral("-cf"), tmp, QStringLiteral("--")};
-        args += nombres;
-        if (!correr(QStringLiteral("bsdtar"), args, dir) || !QFile::rename(tmp, destino)) {
+        bool ok;
+        if (siete) {
+            QStringList args = {QStringLiteral("a"), QStringLiteral("-t7z"), QStringLiteral("-mx=7"), QStringLiteral("-y"), tmp, QStringLiteral("--")};
+            args += nombres;
+            ok = correr(QStringLiteral("7z"), args, dir);
+        } else {
+            QStringList args = {QStringLiteral("--format"), QStringLiteral("zip"), QStringLiteral("-cf"), tmp, QStringLiteral("--")};
+            args += nombres;
+            ok = correr(QStringLiteral("bsdtar"), args, dir);
+        }
+        if (!ok || !QFile::rename(tmp, destino)) {
             QFile::remove(tmp);
             return QStringLiteral("No se ha podido comprimir");
         }
@@ -647,7 +698,7 @@ void FinderBackend::comprimir(const QStringList &paths0)
     });
 }
 
-void FinderBackend::extraer(const QString &path0)
+void FinderBackend::extraer(const QString &path0, const QString &clave)
 {
     if (m_ocupado) {
         ponerAviso(QStringLiteral("Espera a que termine la operación anterior"));
@@ -664,7 +715,7 @@ void FinderBackend::extraer(const QString &path0)
     }
     const QString archivo = fi.absoluteFilePath();
     const QString base = fi.fileName().left(fi.fileName().size() - ext.size() - 1);
-    enFondo(QStringLiteral("Extrayendo «%1»…").arg(fi.fileName()), [dir, archivo, base, ext] {
+    enFondo(QStringLiteral("Extrayendo «%1»…").arg(fi.fileName()), [dir, archivo, base, ext, clave] {
         // A una carpeta oculta y luego a su sitio: así un fallo no deja nada
         // a medias a la vista.
         const QString tmp = dir + QStringLiteral("/.extrayendo-") + base;
@@ -672,16 +723,34 @@ void FinderBackend::extraer(const QString &path0)
         if (!QDir().mkpath(tmp))
             return QStringLiteral("No se ha podido extraer");
         bool ok;
-        if (ext == QStringLiteral("rar") && !QStandardPaths::findExecutable(QStringLiteral("unrar")).isEmpty())
-            ok = correr(QStringLiteral("unrar"), {QStringLiteral("x"), QStringLiteral("-o-"), QStringLiteral("-idq"), QStringLiteral("-p-"), archivo, tmp + QLatin1Char('/')});
-        else if (ext == QStringLiteral("7z") && !QStandardPaths::findExecutable(QStringLiteral("7z")).isEmpty())
-            ok = correr(QStringLiteral("7z"), {QStringLiteral("x"), QStringLiteral("-y"), QStringLiteral("-p"), QStringLiteral("-o") + tmp, archivo});
-        else
+        const bool hay7z = !QStandardPaths::findExecutable(QStringLiteral("7z")).isEmpty();
+        if (esTar(ext) || !hay7z) {
+            // tar.* con bsdtar (de una vez, sin el .tar intermedio de 7z)
             ok = correr(QStringLiteral("bsdtar"), {QStringLiteral("-xf"), archivo, QStringLiteral("-C"), tmp});
+            if (!ok && ext == QStringLiteral("rar") && !QStandardPaths::findExecutable(QStringLiteral("unrar")).isEmpty())
+                ok = correr(QStringLiteral("unrar"), {QStringLiteral("x"), QStringLiteral("-o-"), QStringLiteral("-idq"), QStringLiteral("-p-"), archivo, tmp + QLatin1Char('/')});
+        } else {
+            // zip, 7z, rar (también RAR5), iso, cab... y .gz/.xz/.bz2 sueltos
+            const int r = correr7z({QStringLiteral("x"), QStringLiteral("-y"), QStringLiteral("-bso0"), QStringLiteral("-bsp0"),
+                                    QStringLiteral("-o") + tmp, QStringLiteral("--"), archivo}, clave);
+            if (r == 2) {
+                QDir(tmp).removeRecursively();
+                return kPideClave + (clave.isEmpty() ? QStringLiteral("0") : QStringLiteral("1")) + archivo;
+            }
+            ok = r == 0;
+            // .zst y .lz sueltos que 7z no abra: su propia herramienta
+            if (!ok && (ext == QStringLiteral("zst") || ext == QStringLiteral("lz"))) {
+                QDir(tmp).removeRecursively();
+                QDir().mkpath(tmp);
+                const QString prog = ext == QStringLiteral("zst") ? QStringLiteral("zstd") : QStringLiteral("lzip");
+                ok = correr(prog, {QStringLiteral("-d"), QStringLiteral("-k"), QStringLiteral("-q"), QStringLiteral("-o"),
+                                   tmp + QLatin1Char('/') + base, QStringLiteral("--"), archivo});
+            }
+        }
         const QStringList dentro = QDir(tmp).entryList(QDir::AllEntries | QDir::NoDotAndDotDot | QDir::Hidden | QDir::System);
         if (!ok || dentro.isEmpty()) {
             QDir(tmp).removeRecursively();
-            return QStringLiteral("No se ha podido extraer «%1» (¿está dañado o tiene contraseña?)").arg(QFileInfo(archivo).fileName());
+            return QStringLiteral("No se ha podido extraer «%1» (¿está dañado o incompleto?)").arg(QFileInfo(archivo).fileName());
         }
         // Si dentro hay una sola cosa, se saca tal cual (sin carpeta de más);
         // si hay varias, van en una carpeta con el nombre del archivo.

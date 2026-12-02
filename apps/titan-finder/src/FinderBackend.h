@@ -132,8 +132,12 @@ public:
     Q_INVOKABLE void cerrarAviso();
     // Comprimir en .zip (como Ubuntu) y "Extraer aquí" (zip, tar.*, 7z, rar)
     Q_INVOKABLE bool esComprimido(const QString &path) const;
-    Q_INVOKABLE void comprimir(const QStringList &paths);
-    Q_INVOKABLE void extraer(const QString &path);
+    // formato: "zip" (se abre en cualquier equipo) o "7z" (más pequeño)
+    Q_INVOKABLE void comprimir(const QStringList &paths, const QString &formato = QStringLiteral("zip"));
+    // Si el archivo tiene contraseña, avisa con claveComprimido() y la
+    // interfaz vuelve a llamar con la clave (va a 7z por su entrada, no en la
+    // línea de órdenes, que cualquiera vería con ps)
+    Q_INVOKABLE void extraer(const QString &path, const QString &clave = QString());
     // Menú del clic derecho: documentos nuevos, "Abrir con" y "Copiar ruta"
     Q_INVOKABLE QVariantList tiposNuevos() const;
     Q_INVOKABLE QString nuevoArchivo(const QString &tipo);
@@ -206,6 +210,7 @@ signals:
     void deshacerChanged();
     void busquedaChanged();
     void pestanasChanged();
+    void claveComprimido(const QString &ruta, bool fallida);
     void credencialesRed(const QString &mensaje, const QString &usuario, const QString &dominio, bool anonimoPosible);
 
 private slots:
@@ -237,6 +242,8 @@ private:
     QVariantList m_devices;
     QFileSystemWatcher *m_watcher;
     QTimer *m_deviceTimer;
+    QVariantMap dispositivo(const QString &deviceNode) const;
+    bool montar(const QString &deviceNode, bool abrir);
     QString m_clipboardPath;
 
     void ponerAviso(const QString &t);

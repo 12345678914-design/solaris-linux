@@ -782,6 +782,10 @@ contiene iso/titan/airootfs/usr/local/bin/titan-sesion 'wayfire-skel' "Cuentas y
 contiene iso/titan/airootfs/usr/share/libalpm/hooks/60-inti-nucleo-anterior.hook 'Target = linux-titanlinux' "Núcleo: se guarda el anterior al actualizar (como Fedora)"
 contiene iso/titan/airootfs/etc/grub.d/11_inti-anterior 'núcleo anterior' "Núcleo: entrada «núcleo anterior» en el menú de arranque"
 contiene paquetes/inti/PKGBUILD 'libalpm/hooks' "Núcleo: los ganchos van en el paquete inti-herramientas"
+contiene apps/titan-finder/src/Operaciones.cpp 'correr7z' "Explorador: extrae zip, rar, 7z, iso... con contraseña"
+contiene apps/titan-finder/qml/FileList.qml 'Comprimir en .7z' "Explorador: comprimir en .zip o .7z"
+no_contiene apps/titan-finder/src/FinderBackend.cpp '"sudo"' "Explorador: montar discos sin sudo escondido (polkit pide la contraseña)"
+contiene apps/titan-finder/src/FinderBackend.cpp 'power-off' "Explorador: expulsar una memoria USB la apaga para retirarla"
 contiene apps/titan-common/TitanRecientes.h 'recently-used.xbel' "Amanecer: recientes compartidos por titan-shell y titan-ligero"
 
 echo -e "${AZUL}=== RESUMEN ===${SC}"

@@ -85,7 +85,7 @@ Item {
 
                 Item {
                     id: ejectBtn
-                    visible: !!modelData.isDevice && !!modelData.isMounted && sidebar.width > 60
+                    visible: !!modelData.isDevice && !!modelData.isMounted && !modelData.isSystem && sidebar.width > 60
                     anchors.right: parent.right
                     anchors.rightMargin: 8
                     anchors.verticalCenter: parent.verticalCenter
@@ -122,8 +122,8 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.left: iconHolder.right
                     anchors.leftMargin: 8
-                    anchors.right: (modelData.isDevice && modelData.isMounted) ? ejectBtn.left : parent.right
-                    anchors.rightMargin: (modelData.isDevice && modelData.isMounted) ? 4 : 8
+                    anchors.right: ejectBtn.visible ? ejectBtn.left : parent.right
+                    anchors.rightMargin: ejectBtn.visible ? 4 : 8
                     text: modelData.name
                     color: isSelected ? "#ffffff" : theme.sidebarText
                     font.pixelSize: 12
