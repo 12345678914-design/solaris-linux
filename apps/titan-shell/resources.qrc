@@ -20,6 +20,7 @@
         <file>qml/CambiadorVentanas.qml</file>
         <file>qml/PanelSistema.qml</file>
         <file>qml/WorkspacesView.qml</file>
+        <file>qml/AsistenteAcople.qml</file>
         <file>qml/BootSplash.qml</file>
         <file>qml/LockScreen.qml</file>
         <file>qml/WindowDecorations.qml</file>

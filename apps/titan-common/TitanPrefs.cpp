@@ -44,6 +44,7 @@ const QHash<QString, QVariant> &tabla()
         {QStringLiteral("Concentracion/desde"), QStringLiteral("22:00")},
         {QStringLiteral("Concentracion/hasta"), QStringLiteral("07:00")},
         {QStringLiteral("Escritorio/iconos"), true},
+        {QStringLiteral("Ventanas/sugerirAcople"), true},
     };
     return t;
 }

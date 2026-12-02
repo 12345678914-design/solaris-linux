@@ -46,6 +46,10 @@ public:
 signals:
     void escritorioCambiado(int indice);
     void acopladaCambiada();
+    // Para el asistente de acople (AsistenteAcople): la vista que manda Wayfire
+    void vistaAcoplada(const QJsonObject &vista);
+    void vistaEnfocada(int id);
+    void vistaMovida(const QJsonObject &vista);
 
 private:
     explicit WayfireIpc(QObject *padre = nullptr);

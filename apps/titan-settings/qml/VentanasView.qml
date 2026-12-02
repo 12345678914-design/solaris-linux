@@ -53,6 +53,21 @@ PaginaAjustes {
         }
     }
 
+    // Asistente de acople (titan-shell, AsistenteAcople): como Windows y deepin
+    Grupo {
+        etiqueta: "Acoplar a un lado"
+        nota: "Arrastra una ventana al borde de la pantalla o usa Super + ← / →. La sugerencia se va sola al pulsar otra ventana o con Esc, y la ✕ solo la cierra."
+        Fila {
+            separador: false
+            titulo: "Sugerir qué ventana poner al lado"
+            detalle: "Al acoplar una ventana a media pantalla o a un cuarto, el hueco que queda muestra tus otras ventanas para llenarlo con un clic."
+            Interruptor {
+                activo: prefs.version >= 0 && prefs.b("Ventanas/sugerirAcople")
+                onAlternado: (v) => prefs.poner("Ventanas/sugerirAcople", v)
+            }
+        }
+    }
+
     Grupo {
         etiqueta: "Cambiar estilo de ventana"
         nota: "Pasa el ratón por los botones de cada muestra para ver cómo responden."

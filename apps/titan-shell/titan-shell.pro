@@ -24,6 +24,7 @@ SOURCES += \
     src/LauncherBackend.cpp \
     src/DesktopBackend.cpp \
     src/WayfireIpc.cpp \
+    src/AsistenteAcople.cpp \
     src/ColaApps.cpp \
     src/Mpris.cpp \
     src/Portapapeles.cpp \
@@ -41,6 +42,7 @@ HEADERS += \
     src/LauncherBackend.h \
     src/DesktopBackend.h \
     src/WayfireIpc.h \
+    src/AsistenteAcople.h \
     src/ColaApps.h \
     src/Mpris.h \
     ../titan-common/ThemeManager.h \

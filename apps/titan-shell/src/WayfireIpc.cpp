@@ -63,7 +63,8 @@ WayfireIpc::WayfireIpc(QObject *padre)
                      QJsonArray{QStringLiteral("wset-workspace-changed"), QStringLiteral("view-tiled"),
                                 QStringLiteral("view-mapped"), QStringLiteral("view-unmapped"),
                                 QStringLiteral("view-minimized"), QStringLiteral("view-geometry-changed"),
-                                QStringLiteral("view-workspace-changed"), QStringLiteral("view-set-output")});
+                                QStringLiteral("view-workspace-changed"), QStringLiteral("view-set-output"),
+                                QStringLiteral("view-focused")});
         QJsonObject msg;
         msg.insert(QStringLiteral("method"), QStringLiteral("window-rules/events/watch"));
         msg.insert(QStringLiteral("data"), datos);
@@ -207,7 +208,21 @@ void WayfireIpc::leerEventos()
         const QJsonObject msg = doc.object();
         const QString evento = msg.value(QStringLiteral("event")).toString();
         if (evento.isEmpty()) continue;
+        if (evento == QLatin1String("view-focused")) {
+            const QJsonObject v = msg.value(QStringLiteral("view")).toObject();
+            if (v.value(QStringLiteral("role")).toString() == QLatin1String("toplevel"))
+                emit vistaEnfocada(v.value(QStringLiteral("id")).toInt(-1));
+            continue;   // el foco no cambia lo acoplado ni los escritorios
+        }
         if (m_revisar) m_revisar->start();
+        if (evento == QLatin1String("view-tiled")) {
+            emit vistaAcoplada(msg.value(QStringLiteral("view")).toObject());
+            continue;
+        }
+        if (evento == QLatin1String("view-geometry-changed")) {
+            emit vistaMovida(msg.value(QStringLiteral("view")).toObject());
+            continue;
+        }
         if (evento != QLatin1String("wset-workspace-changed")) {
             continue;
         }

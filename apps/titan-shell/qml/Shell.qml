@@ -476,6 +476,20 @@ QtObject {
         }
     }
 
+    // 11b. Asistente de acople: al acoplar una ventana, las demás para el hueco
+    property var asistenteAcopleWin: Window {
+        objectName: "asistenteAcopleWindow"
+        visible: false
+        width: Screen.width
+        height: Screen.height
+        color: "transparent"
+        flags: Qt.FramelessWindowHint
+
+        AsistenteAcople {
+            anchors.fill: parent
+        }
+    }
+
     // 12. Animación Cinematográfica de Arranque (BootSplash: Logo centrado -> desliza a izquierda + Nombre Inti OS)
     property var bootSplashWin: Window {
         objectName: "bootSplashWindow"

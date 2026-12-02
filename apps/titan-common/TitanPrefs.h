@@ -11,6 +11,7 @@
 //                     bloqueo (todo|sinContenido|nada: en la pantalla de bloqueo)
 //   [Concentracion]   programado, desde (HH:mm), hasta (HH:mm)
 //   [Escritorio]      iconos
+//   [Ventanas]        sugerirAcople (al acoplar, ofrecer otras ventanas al lado)
 //
 // Ajustes escribe con poner(); titan-shell vigila el fichero y se actualiza en
 // vivo. En QML: `prefs.version, prefs.v("Dock/posicion")` (leer `version`

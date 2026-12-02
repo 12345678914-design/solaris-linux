@@ -786,6 +786,9 @@ contiene apps/titan-finder/src/Operaciones.cpp 'correr7z' "Explorador: extrae zi
 contiene apps/titan-finder/qml/FileList.qml 'Comprimir en .7z' "Explorador: comprimir en .zip o .7z"
 no_contiene apps/titan-finder/src/FinderBackend.cpp '"sudo"' "Explorador: montar discos sin sudo escondido (polkit pide la contraseña)"
 contiene apps/titan-finder/src/FinderBackend.cpp 'power-off' "Explorador: expulsar una memoria USB la apaga para retirarla"
+contiene apps/titan-shell/src/AsistenteAcople.cpp 'view-tiled|tiled-edges' "Acople: al acoplar una ventana se sugieren otras para el hueco"
+contiene apps/titan-shell/qml/AsistenteAcople.qml 'asistenteAcople.cerrar\(\)' "Acople: la ✕ solo cierra la sugerencia"
+contiene apps/titan-settings/qml/VentanasView.qml 'Ventanas/sugerirAcople' "Acople: se puede apagar en Ajustes > Ventanas"
 contiene apps/titan-common/TitanRecientes.h 'recently-used.xbel' "Amanecer: recientes compartidos por titan-shell y titan-ligero"
 
 echo -e "${AZUL}=== RESUMEN ===${SC}"

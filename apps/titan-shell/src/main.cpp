@@ -4,6 +4,7 @@
 #include "Usuarios.h"
 #include "WindowTracker.h"
 #include "WayfireIpc.h"
+#include "AsistenteAcople.h"
 #include "DockModel.h"
 #include "LauncherBackend.h"
 #include "DesktopBackend.h"
@@ -397,6 +398,8 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("shellBackend"), &shellBackend);
     engine.rootContext()->setContextProperty(QStringLiteral("windowTracker"), &windowTracker);
     engine.rootContext()->setContextProperty(QStringLiteral("dockModel"), &dockModel);
+    AsistenteAcople asistenteAcople(&prefs, &dockModel);
+    engine.rootContext()->setContextProperty(QStringLiteral("asistenteAcople"), &asistenteAcople);
     // Abrir apps de una en una (Dock, Launchpad, búsqueda, escritorio)
     ColaApps::instancia()->setTracker(&windowTracker);
     engine.rootContext()->setContextProperty(QStringLiteral("colaApps"), ColaApps::instancia());
@@ -627,6 +630,26 @@ int main(int argc, char *argv[])
             QObject::connect(&shellBackend, &ShellBackend::lockScreenActiveChanged, win, verEsquina);
             QObject::connect(&shellBackend, &ShellBackend::workspacesVisibleChanged, win, verEsquina);
             verEsquina();
+        } else if (name == QStringLiteral("asistenteAcopleWindow")) {
+            // Sugerencias al acoplar: capa de toda la pantalla, pero solo el
+            // hueco recibe el ratón (máscara): el resto sigue siendo de las apps
+            LayerShellQt::Window::Anchors a = LayerShellQt::Window::AnchorTop;
+            a |= LayerShellQt::Window::AnchorBottom;
+            a |= LayerShellQt::Window::AnchorLeft;
+            a |= LayerShellQt::Window::AnchorRight;
+            configurarCapa(win, LayerShellQt::Window::LayerOverlay, a, -1, QStringLiteral("inti-asistente-acople"),
+                           LayerShellQt::Window::KeyboardInteractivityOnDemand, false);
+            // Nunca encima de la pantalla de bloqueo ni de la Vista de tareas
+            QObject::connect(&shellBackend, &ShellBackend::lockScreenActiveChanged, &asistenteAcople, &AsistenteAcople::cerrar);
+            QObject::connect(&shellBackend, &ShellBackend::workspacesVisibleChanged, &asistenteAcople, &AsistenteAcople::cerrar);
+            QObject::connect(&asistenteAcople, &AsistenteAcople::cambiado, win, [win, &asistenteAcople, &shellBackend]() {
+                if (asistenteAcople.visible() && !shellBackend.lockScreenActive()) {
+                    win->setMask(QRegion(asistenteAcople.zona()));
+                    win->setVisible(true);
+                } else {
+                    win->setVisible(false);
+                }
+            });
         } else if (name == QStringLiteral("dynamicIslandWindow")) {
             // Anclada solo arriba: el compositor la centra y la ventana mide lo
             // que la isla (Shell.qml), sin ocupar el resto de la franja.
