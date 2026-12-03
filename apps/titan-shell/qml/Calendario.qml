@@ -13,13 +13,15 @@ Rectangle {
     width: 292
     height: columna.height + 28
     radius: 18
-    color: tema.isDark ? Qt.rgba(22/255, 24/255, 30/255, 0.96) : Qt.rgba(245/255, 245/255, 247/255, 0.96)
+    // Con el escritorio «islas» el fondo lo pone GotaEmergente (cristal líquido)
+    property bool sinFondo: false
+    color: sinFondo ? "transparent" : tema.isDark ? Qt.rgba(22/255, 24/255, 30/255, 0.96) : Qt.rgba(245/255, 245/255, 247/255, 0.96)
     border.color: tema.isDark ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(0, 0, 0, 0.12)
-    border.width: 1
+    border.width: sinFondo ? 0 : 1
     visible: opacity > 0
     opacity: abierto ? 1 : 0
     scale: abierto ? 1 : 0.94
-    transformOrigin: Item.TopRight
+    transformOrigin: (typeof desdeAbajo !== "undefined" && desdeAbajo) ? Item.BottomRight : Item.TopRight
     Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
     Behavior on scale { NumberAnimation { duration: 170; easing.type: Easing.OutBack; easing.overshoot: 1.05 } }
 

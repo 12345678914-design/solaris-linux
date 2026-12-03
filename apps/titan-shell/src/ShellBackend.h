@@ -242,6 +242,8 @@ public:
     Q_INVOKABLE void removeWorkspace(int index);
     // cerrarVista=false: cambia de escritorio sin salir de la vista (estilo GNOME).
     Q_INVOKABLE void switchToWorkspace(int index, bool cerrarVista = true);
+    // Zona de clics de una ventana: la unión de los rectángulos (el resto deja pasar el ratón)
+    Q_INVOKABLE void ponerMascara(QObject *windowObj, const QVariantList &rects);
     Q_INVOKABLE void updateDockMask(QObject *windowObj, int x, int y, int w, int h, bool isMaximized, bool isRevealed, bool hasPopup = false,
                                     const QString &posicion = QStringLiteral("abajo"));
     

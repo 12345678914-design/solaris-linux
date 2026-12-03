@@ -9,9 +9,11 @@ Rectangle {
 
     TitanTheme { id: theme }
 
-    color: theme.isDark ? Qt.rgba(22/255.0, 24/255.0, 30/255.0, 0.95) : Qt.rgba(245/255.0, 245/255.0, 247/255.0, 0.95)
+    // Con el escritorio «islas» el fondo lo pone GotaEmergente (cristal líquido)
+    property bool sinFondo: false
+    color: sinFondo ? "transparent" : theme.isDark ? Qt.rgba(22/255.0, 24/255.0, 30/255.0, 0.95) : Qt.rgba(245/255.0, 245/255.0, 247/255.0, 0.95)
     border.color: theme.isDark ? Qt.rgba(1, 1, 1, 0.16) : Qt.rgba(0, 0, 0, 0.12)
-    border.width: 1
+    border.width: sinFondo ? 0 : 1
 
     clip: true
 

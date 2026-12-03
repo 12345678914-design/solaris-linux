@@ -21,6 +21,10 @@
         <file>qml/PanelSistema.qml</file>
         <file>qml/WorkspacesView.qml</file>
         <file>qml/AsistenteAcople.qml</file>
+        <file>qml/CristalLiquido.qml</file>
+        <file>qml/Islas.qml</file>
+        <file>qml/GotaEmergente.qml</file>
+        <file>shaders/cristal.frag.qsb</file>
         <file>qml/BootSplash.qml</file>
         <file>qml/LockScreen.qml</file>
         <file>qml/WindowDecorations.qml</file>

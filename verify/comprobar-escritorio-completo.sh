@@ -788,6 +788,13 @@ no_contiene apps/titan-finder/src/FinderBackend.cpp '"sudo"' "Explorador: montar
 contiene apps/titan-finder/src/FinderBackend.cpp 'power-off' "Explorador: expulsar una memoria USB la apaga para retirarla"
 contiene apps/titan-shell/src/AsistenteAcople.cpp 'view-tiled|tiled-edges' "Acople: al acoplar una ventana se sugieren otras para el hueco"
 contiene apps/titan-shell/qml/AsistenteAcople.qml 'asistenteAcople.cerrar\(\)' "Acople: la ✕ solo cierra la sugerencia"
+contiene apps/titan-shell/resources.qrc 'shaders/cristal.frag.qsb' "Islas: el shader de cristal líquido va compilado en el shell"
+contiene apps/titan-shell/shaders/cristal.frag 'unir\(' "Islas: las gotas se unen con un cuello (mínimo suave)"
+contiene apps/titan-shell/qml/CristalLiquido.qml 'GraphicsInfo.Software' "Islas: sin GPU se usa el vidrio de siempre"
+contiene apps/titan-shell/src/main.cpp 'titan-islas' "Islas: la franja de abajo queda reservada (ventanas maximizadas encima)"
+contiene apps/titan-shell/src/BandejaSistema.cpp 'org.kde.StatusNotifierWatcher' "Islas: bandeja de apps en segundo plano (Steam...)"
+contiene apps/titan-settings/qml/EscritorioDockView.qml 'Escritorio/islas' "Islas: se puede volver a la barra de arriba desde Ajustes"
+contiene apps/titan-shell/src/IconosTema.h 'oscuro/' "Iconos: versión oscura con el tema oscuro"
 contiene apps/titan-settings/qml/VentanasView.qml 'Ventanas/sugerirAcople' "Acople: se puede apagar en Ajustes > Ventanas"
 contiene apps/titan-common/TitanRecientes.h 'recently-used.xbel' "Amanecer: recientes compartidos por titan-shell y titan-ligero"
 

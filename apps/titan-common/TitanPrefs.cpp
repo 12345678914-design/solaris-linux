@@ -45,6 +45,8 @@ const QHash<QString, QVariant> &tabla()
         {QStringLiteral("Concentracion/hasta"), QStringLiteral("07:00")},
         {QStringLiteral("Escritorio/iconos"), true},
         {QStringLiteral("Ventanas/sugerirAcople"), true},
+        // Escritorio «islas» (cristal líquido, sin barra de arriba); false = barra clásica
+        {QStringLiteral("Escritorio/islas"), true},
     };
     return t;
 }

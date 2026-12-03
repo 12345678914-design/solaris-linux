@@ -10,6 +10,7 @@
 #include "DesktopBackend.h"
 #include "ThemeManager.h"
 #include "IconosTema.h"
+#include "BandejaSistema.h"
 #include "Mpris.h"
 #include "Portapapeles.h"
 #include "TitanPrefs.h"
@@ -410,6 +411,9 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty(QStringLiteral("shellBackend"), &shellBackend);
     engine.rootContext()->setContextProperty(QStringLiteral("windowTracker"), &windowTracker);
     engine.rootContext()->setContextProperty(QStringLiteral("dockModel"), &dockModel);
+    // Iconos de apps en segundo plano (Steam...) para la bandeja de las islas
+    BandejaSistema bandeja;
+    engine.rootContext()->setContextProperty(QStringLiteral("bandeja"), &bandeja);
     AsistenteAcople asistenteAcople(&prefs, &dockModel);
     engine.rootContext()->setContextProperty(QStringLiteral("asistenteAcople"), &asistenteAcople);
     // Abrir apps de una en una (Dock, Launchpad, búsqueda, escritorio)
@@ -480,17 +484,42 @@ int main(int argc, char *argv[])
             a |= LayerShellQt::Window::AnchorLeft;
             a |= LayerShellQt::Window::AnchorRight;
             bool shouldShow = shellBackend.bootSplashFinished() && !shellBackend.lockScreenActive()
-                              && prefs.b(QStringLiteral("Barra/visible"));
+                              && prefs.b(QStringLiteral("Barra/visible")) && !prefs.b(QStringLiteral("Escritorio/islas"));
             configurarCapa(win, LayerShellQt::Window::LayerTop, a, 28, QStringLiteral("titan-topbar"),
                            LayerShellQt::Window::KeyboardInteractivityNone, shouldShow);
             // Oculta (Ajustes > Barra de menus), la barra deja de reservar sus 28 px.
             auto updateTopBarVis = [win, &shellBackend, &prefs]() {
                 win->setVisible(shellBackend.bootSplashFinished() && !shellBackend.lockScreenActive()
-                                && prefs.b(QStringLiteral("Barra/visible")));
+                                && prefs.b(QStringLiteral("Barra/visible")) && !prefs.b(QStringLiteral("Escritorio/islas")));
             };
             QObject::connect(&shellBackend, &ShellBackend::bootSplashFinishedChanged, win, updateTopBarVis);
             QObject::connect(&shellBackend, &ShellBackend::lockScreenActiveChanged, win, updateTopBarVis);
             QObject::connect(&prefs, &TitanPrefs::cambiado, win, updateTopBarVis);
+        } else if (name == QStringLiteral("islasWindow")) {
+            // Escritorio «islas»: franja de abajo reservada (las ventanas
+            // maximizadas llegan hasta encima de las islas); solo las islas
+            // reciben el ratón (máscara puesta desde Islas.qml)
+            LayerShellQt::Window::Anchors a = LayerShellQt::Window::AnchorBottom;
+            a |= LayerShellQt::Window::AnchorLeft;
+            a |= LayerShellQt::Window::AnchorRight;
+            auto zona = [&prefs]() {
+                return qBound(28, prefs.i(QStringLiteral("Dock/tamano")), 64) + 22 + 8 + 6;
+            };
+            auto debeVerse = [&shellBackend, &prefs]() {
+                return shellBackend.bootSplashFinished() && !shellBackend.lockScreenActive()
+                       && prefs.b(QStringLiteral("Escritorio/islas"));
+            };
+            configurarCapa(win, LayerShellQt::Window::LayerTop, a, zona(), QStringLiteral("titan-islas"),
+                           LayerShellQt::Window::KeyboardInteractivityNone, debeVerse());
+            auto actualizar = [win, debeVerse, zona]() {
+                if (auto *ls = LayerShellQt::Window::get(win))
+                    ls->setExclusiveZone(zona());
+                if (win->isVisible() != debeVerse())
+                    win->setVisible(debeVerse());
+            };
+            QObject::connect(&shellBackend, &ShellBackend::bootSplashFinishedChanged, win, actualizar);
+            QObject::connect(&shellBackend, &ShellBackend::lockScreenActiveChanged, win, actualizar);
+            QObject::connect(&prefs, &TitanPrefs::cambiado, win, actualizar);
         } else if (name == QStringLiteral("dockWindow")) {
             LayerShellQt::Window::Anchors a = LayerShellQt::Window::AnchorBottom;
             a |= LayerShellQt::Window::AnchorLeft;
@@ -538,6 +567,14 @@ int main(int argc, char *argv[])
                             win->setVisible(true);
                     }
                 }
+                // Con islas, la franja de abajo la reserva Islas: el Dock no
+                // debe apartarse de ella (zona -1 = hasta el borde, como las islas)
+                if (auto *ls = LayerShellQt::Window::get(win)) {
+                    const int zona = prefs.b(QStringLiteral("Escritorio/islas")) && pos != QStringLiteral("izquierda")
+                                             && pos != QStringLiteral("derecha") ? -1 : 0;
+                    if (ls->exclusionZone() != zona)
+                        ls->setExclusiveZone(zona);
+                }
                 const bool ver = dockDebeVerse();
                 if (win->isVisible() != ver)
                     win->setVisible(ver);
@@ -555,7 +592,7 @@ int main(int argc, char *argv[])
             a |= LayerShellQt::Window::AnchorBottom;
             a |= LayerShellQt::Window::AnchorLeft;
             a |= LayerShellQt::Window::AnchorRight;
-            configurarCapa(win, LayerShellQt::Window::LayerOverlay, a, 0, QStringLiteral("titan-control-center"),
+            configurarCapa(win, LayerShellQt::Window::LayerOverlay, a, -1, QStringLiteral("titan-control-center"),
                            LayerShellQt::Window::KeyboardInteractivityOnDemand, false);
             QObject::connect(&shellBackend, &ShellBackend::controlCenterVisibleChanged, win, [win, &shellBackend]() {
                 win->setVisible(shellBackend.controlCenterVisible());
@@ -608,7 +645,7 @@ int main(int argc, char *argv[])
             a |= LayerShellQt::Window::AnchorBottom;
             a |= LayerShellQt::Window::AnchorLeft;
             a |= LayerShellQt::Window::AnchorRight;
-            configurarCapa(win, LayerShellQt::Window::LayerOverlay, a, 0, QStringLiteral("titan-notification-center"),
+            configurarCapa(win, LayerShellQt::Window::LayerOverlay, a, -1, QStringLiteral("titan-notification-center"),
                            LayerShellQt::Window::KeyboardInteractivityOnDemand, false);
             QObject::connect(&shellBackend, &ShellBackend::notificationCenterVisibleChanged, win, [win, &shellBackend]() {
                 win->setVisible(shellBackend.notificationCenterVisible());
@@ -618,7 +655,7 @@ int main(int argc, char *argv[])
             a |= LayerShellQt::Window::AnchorBottom;
             a |= LayerShellQt::Window::AnchorLeft;
             a |= LayerShellQt::Window::AnchorRight;
-            configurarCapa(win, LayerShellQt::Window::LayerOverlay, a, 0, QStringLiteral("titan-calendario"),
+            configurarCapa(win, LayerShellQt::Window::LayerOverlay, a, -1, QStringLiteral("titan-calendario"),
                            LayerShellQt::Window::KeyboardInteractivityOnDemand, false);
             QObject::connect(&shellBackend, &ShellBackend::calendarioVisibleChanged, win, [win, &shellBackend]() {
                 win->setVisible(shellBackend.calendarioVisible());
@@ -634,13 +671,14 @@ int main(int argc, char *argv[])
             a |= LayerShellQt::Window::AnchorRight;
             configurarCapa(win, LayerShellQt::Window::LayerOverlay, a, -1, QStringLiteral("inti-esquina"),
                            LayerShellQt::Window::KeyboardInteractivityNone, false);
-            auto verEsquina = [win, &shellBackend]() {
+            auto verEsquina = [win, &shellBackend, &prefs]() {
                 win->setVisible(shellBackend.bootSplashFinished() && !shellBackend.lockScreenActive()
-                                && !shellBackend.workspacesVisible());
+                                && !shellBackend.workspacesVisible() && !prefs.b(QStringLiteral("Escritorio/islas")));
             };
             QObject::connect(&shellBackend, &ShellBackend::bootSplashFinishedChanged, win, verEsquina);
             QObject::connect(&shellBackend, &ShellBackend::lockScreenActiveChanged, win, verEsquina);
             QObject::connect(&shellBackend, &ShellBackend::workspacesVisibleChanged, win, verEsquina);
+            QObject::connect(&prefs, &TitanPrefs::cambiado, win, verEsquina);
             verEsquina();
         } else if (name == QStringLiteral("asistenteAcopleWindow")) {
             // Sugerencias al acoplar: capa de toda la pantalla, pero solo el

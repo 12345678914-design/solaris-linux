@@ -18,6 +18,7 @@ PaginaAjustes {
 
     Grupo {
         etiqueta: "Aspecto"
+        nota: { prefs.version; return prefs.b("Escritorio/islas") ? "Ahora usas las islas de cristal líquido, sin barra arriba. Para volver a la barra: Ajustes > Escritorio y Dock > Estilo del escritorio." : "" }
         Opcion { titulo: "Mostrar la barra de menús"; detalle: "Oculta, las ventanas usan toda la pantalla"; clave: "Barra/visible" }
         Fila {
             titulo: "Estilo"

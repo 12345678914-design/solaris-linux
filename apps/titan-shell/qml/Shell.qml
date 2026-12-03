@@ -38,6 +38,19 @@ QtObject {
         }
     }
 
+    // 2b. Escritorio «islas» (cristal líquido): Buscar y avisos a la izquierda,
+    // bandeja, panel de control, reloj y mostrar escritorio a la derecha
+    property var islasWin: Window {
+        objectName: "islasWindow"
+        visible: false
+        width: Screen.width
+        height: 300
+        color: "transparent"
+        flags: Qt.FramelessWindowHint
+
+        Islas { }
+    }
+
     // 3. Lanzador Launchpad / Spotlight sobre capa Overlay translúcida
     property var launcherWin: Window {
         objectName: "launcherWindow"
@@ -212,16 +225,26 @@ QtObject {
             onClicked: shellBackend.closeControlCenter()
         }
 
+        // Con islas: gota de cristal que baja hasta Wi-Fi/Bluetooth/batería
+        GotaEmergente {
+            panel: controlCenter
+            visible: controlCenter.desdeAbajo && controlCenter.visible && controlCenter.opacity > 0.01
+            talloX: controlCenter.width - 165
+        }
         ControlCenter {
             id: controlCenter
-            anchors.top: parent.top
+            readonly property bool desdeAbajo: { prefs.version; return prefs.b("Escritorio/islas") }
+            sinFondo: desdeAbajo
+            anchors.top: desdeAbajo ? undefined : parent.top
+            anchors.bottom: desdeAbajo ? parent.bottom : undefined
             anchors.topMargin: 34
+            anchors.bottomMargin: { prefs.version; return Math.max(28, Math.min(64, prefs.i("Dock/tamano"))) + 22 + 8 + 14 }
             anchors.right: parent.right
-            anchors.rightMargin: 12
+            anchors.rightMargin: desdeAbajo ? 14 : 12
             visible: shellBackend.controlCenterVisible
             scale: shellBackend.controlCenterVisible ? 1.0 : 0.94
             opacity: shellBackend.controlCenterVisible ? 1.0 : 0.0
-            transformOrigin: Item.TopRight
+            transformOrigin: desdeAbajo ? Item.BottomRight : Item.TopRight
 
             Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack; easing.overshoot: 1.05 } }
             Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
@@ -247,16 +270,28 @@ QtObject {
             onClicked: shellBackend.closeNotificationCenter()
         }
 
+        GotaEmergente {
+            panel: notifCenter
+            visible: notifCenter.desdeAbajo && notifCenter.visible && notifCenter.opacity > 0.01
+            talloX: { prefs.version; return 210 + 10 + (Math.max(28, Math.min(64, prefs.i("Dock/tamano"))) + 22) / 2 }
+        }
         NotificationCenter {
             id: notifCenter
-            anchors.top: parent.top
+            // Con islas, sale de la campana de abajo a la izquierda
+            readonly property bool desdeAbajo: { prefs.version; return prefs.b("Escritorio/islas") }
+            sinFondo: desdeAbajo
+            anchors.top: desdeAbajo ? undefined : parent.top
+            anchors.bottom: desdeAbajo ? parent.bottom : undefined
             anchors.topMargin: 34
-            anchors.right: parent.right
+            anchors.bottomMargin: { prefs.version; return Math.max(28, Math.min(64, prefs.i("Dock/tamano"))) + 22 + 8 + 14 }
+            anchors.right: desdeAbajo ? undefined : parent.right
+            anchors.left: desdeAbajo ? parent.left : undefined
             anchors.rightMargin: 12
+            anchors.leftMargin: 14
             visible: shellBackend.notificationCenterVisible
             scale: shellBackend.notificationCenterVisible ? 1.0 : 0.94
             opacity: shellBackend.notificationCenterVisible ? 1.0 : 0.0
-            transformOrigin: Item.TopRight
+            transformOrigin: desdeAbajo ? Item.BottomLeft : Item.TopRight
 
             Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack; easing.overshoot: 1.05 } }
             Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
@@ -401,12 +436,21 @@ QtObject {
             anchors.fill: parent
             onClicked: shellBackend.closeCalendario()
         }
+        GotaEmergente {
+            panel: calendario
+            visible: calendario.desdeAbajo && calendario.visible && calendario.opacity > 0.01
+            talloX: calendario.width - 68
+        }
         Calendario {
             id: calendario
-            anchors.top: parent.top
+            readonly property bool desdeAbajo: { prefs.version; return prefs.b("Escritorio/islas") }
+            sinFondo: desdeAbajo
+            anchors.top: desdeAbajo ? undefined : parent.top
+            anchors.bottom: desdeAbajo ? parent.bottom : undefined
             anchors.topMargin: 34
+            anchors.bottomMargin: { prefs.version; return Math.max(28, Math.min(64, prefs.i("Dock/tamano"))) + 22 + 8 + 14 }
             anchors.right: parent.right
-            anchors.rightMargin: 12
+            anchors.rightMargin: desdeAbajo ? 14 : 12
             abierto: shellBackend.calendarioVisible
         }
         Item {

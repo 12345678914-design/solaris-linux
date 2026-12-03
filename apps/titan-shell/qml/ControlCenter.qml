@@ -10,14 +10,19 @@ Rectangle {
 
     TitanTheme { id: titanTheme }
 
-    // Fondo Liquid Glass translúcido puro estilo macOS Sonoma
-    gradient: Gradient {
+    // Con el escritorio «islas» el fondo lo pone GotaEmergente (cristal líquido)
+    property bool sinFondo: false
+    Gradient {
+        id: fondoNormal
         GradientStop { position: 0.0; color: titanTheme.windowBgTop }
         GradientStop { position: 0.5; color: titanTheme.windowBgMid }
         GradientStop { position: 1.0; color: titanTheme.windowBgBottom }
     }
+    // Fondo Liquid Glass translúcido puro estilo macOS Sonoma
+    gradient: sinFondo ? null : fondoNormal
+    color: "transparent"
     border.color: titanTheme.glassBorder
-    border.width: 1
+    border.width: sinFondo ? 0 : 1
     clip: true
 
     // Absorber clics dentro de la tarjeta para evitar que caigan en el fondo y cierren el Centro de Control

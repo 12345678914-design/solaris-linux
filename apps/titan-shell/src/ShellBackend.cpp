@@ -1889,6 +1889,19 @@ void ShellBackend::updateDockMask(QObject *windowObj, int x, int y, int w, int h
     win->setMask(region);
 }
 
+void ShellBackend::ponerMascara(QObject *windowObj, const QVariantList &rects)
+{
+    auto *win = qobject_cast<QQuickWindow*>(windowObj);
+    if (!win) return;
+    QRegion region;
+    for (const QVariant &v : rects) {
+        const QRectF r = v.toRectF();
+        if (r.width() > 0 && r.height() > 0)
+            region += r.toAlignedRect();
+    }
+    win->setMask(region);
+}
+
 bool ShellBackend::canSwitchUser() const
 {
     return !qEnvironmentVariableIsEmpty("TITAN_DESDE_GREETD");

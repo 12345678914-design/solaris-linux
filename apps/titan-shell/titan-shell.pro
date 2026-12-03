@@ -16,6 +16,7 @@ INCLUDEPATH += \
 LIBS += -lLayerShellQtInterface -lwayland-client
 
 SOURCES += \
+    src/BandejaSistema.cpp \
     src/main.cpp \
     ../titan-greeter/src/Usuarios.cpp \
     src/ShellBackend.cpp \
@@ -44,6 +45,7 @@ HEADERS += \
     src/WayfireIpc.h \
     src/AsistenteAcople.h \
     src/IconosTema.h \
+    src/BandejaSistema.h \
     src/ColaApps.h \
     src/Mpris.h \
     ../titan-common/ThemeManager.h \

@@ -7,6 +7,22 @@ PaginaAjustes {
 
     TitanTheme { id: tema }
 
+    // Escritorio «islas» (titan-shell: Islas.qml, CristalLiquido.qml)
+    Grupo {
+        etiqueta: "Estilo del escritorio"
+        nota: "Con las islas no hay barra arriba: a la izquierda, Buscar y los avisos; en el centro, el Dock con Inicio y Escritorios; a la derecha, las apps en segundo plano, Wi-Fi, Bluetooth y batería (abren el panel de control), el reloj (abre el calendario) y mostrar el escritorio. El cristal líquido necesita aceleración gráfica; sin ella se ve el vidrio de siempre."
+        Fila {
+            separador: false
+            titulo: "Islas de cristal líquido"
+            detalle: "Apágalo para volver a la barra de menús de arriba."
+            Interruptor {
+                anchors.verticalCenter: parent.verticalCenter
+                activo: { prefs.version; return prefs.b("Escritorio/islas") }
+                onAlternado: (v) => prefs.poner("Escritorio/islas", v)
+            }
+        }
+    }
+
     Grupo {
         etiqueta: "Dock"
         Fila {
