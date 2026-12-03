@@ -48,7 +48,20 @@ QtObject {
         color: "transparent"
         flags: Qt.FramelessWindowHint
 
-        Islas { }
+        Islas { id: islas }
+    }
+
+    // 2c. Desglose del ⌃ de las islas (apps en segundo plano y sus menús):
+    // pantalla completa para que un clic fuera o Esc lo cierren
+    property var bandejaWin: Window {
+        objectName: "bandejaWindow"
+        visible: false
+        width: Screen.width
+        height: Screen.height
+        color: "transparent"
+        flags: Qt.FramelessWindowHint
+
+        BandejaEmergente { chevronX: islas.chevronCentroX }
     }
 
     // 3. Lanzador Launchpad / Spotlight sobre capa Overlay translúcida

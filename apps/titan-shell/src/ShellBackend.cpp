@@ -1886,7 +1886,12 @@ void ShellBackend::updateDockMask(QObject *windowObj, int x, int y, int w, int h
             region = QRegion(x, y, w, h);
         }
     }
+    if (win->mask() == region)
+        return;
     win->setMask(region);
+    // En Wayland la zona nueva llega con el siguiente fotograma: sin él (Dock
+    // o isla quietos) el cambio no se aplica hasta que algo se vuelva a dibujar
+    win->update();
 }
 
 void ShellBackend::ponerMascara(QObject *windowObj, const QVariantList &rects)
@@ -1899,7 +1904,10 @@ void ShellBackend::ponerMascara(QObject *windowObj, const QVariantList &rects)
         if (r.width() > 0 && r.height() > 0)
             region += r.toAlignedRect();
     }
+    if (win->mask() == region)
+        return;
     win->setMask(region);
+    win->update();   // ver updateDockMask: sin fotograma nuevo no se aplica
 }
 
 bool ShellBackend::canSwitchUser() const

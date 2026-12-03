@@ -10,6 +10,8 @@
 #include <QDBusConnectionInterface>
 #include <QDBusMessage>
 #include <QDBusMetaType>
+#include <QDBusObjectPath>
+#include <QDBusVariant>
 #include <QDBusPendingCallWatcher>
 #include <QDBusServiceWatcher>
 #include <QDir>
@@ -45,6 +47,62 @@ static QDBusArgument &operator<<(QDBusArgument &a, const Pixmap &p)
     return a;
 }
 
+// ---------------------------------------------------------------- dbusmenu
+// Texto de una entrada sin los «_» de las teclas de acceso («__» es un «_»)
+static QString sinMnemonico(QString t)
+{
+    t.replace(QStringLiteral("__"), QStringLiteral("\x01"));
+    t.remove(QLatin1Char('_'));
+    t.replace(QLatin1Char('\x01'), QLatin1Char('_'));
+    return t;
+}
+
+// Nodo (ia{sv}av) de GetLayout -> {id, texto, activo, sep, marca, marcado, hijos}
+static QVariantMap leerNodo(const QDBusArgument &a, int profundidad = 0)
+{
+    int id = 0;
+    QVariantMap props;
+    QVariantList hijos;
+    a.beginStructure();
+    a >> id >> props;
+    a.beginArray();
+    while (!a.atEnd()) {
+        QDBusVariant v;
+        a >> v;
+        if (profundidad > 8)   // menú absurdo: no se baja más
+            continue;
+        const QVariant dentro = v.variant();
+        if (!dentro.canConvert<QDBusArgument>())
+            continue;
+        const QVariantMap hijo = leerNodo(dentro.value<QDBusArgument>(), profundidad + 1);
+        if (hijo.value(QStringLiteral("visible")).toBool())
+            hijos << hijo;
+    }
+    a.endArray();
+    a.endStructure();
+
+    const QString tipoMarca = props.value(QStringLiteral("toggle-type")).toString();
+    // Separadores repetidos o al principio/final sobran
+    QVariantList limpios;
+    for (const QVariant &h : std::as_const(hijos)) {
+        const bool sep = h.toMap().value(QStringLiteral("sep")).toBool();
+        if (sep && (limpios.isEmpty() || limpios.last().toMap().value(QStringLiteral("sep")).toBool()))
+            continue;
+        limpios << h;
+    }
+    while (!limpios.isEmpty() && limpios.last().toMap().value(QStringLiteral("sep")).toBool())
+        limpios.removeLast();
+
+    return {{QStringLiteral("id"), id},
+            {QStringLiteral("texto"), sinMnemonico(props.value(QStringLiteral("label")).toString())},
+            {QStringLiteral("activo"), props.value(QStringLiteral("enabled"), true).toBool()},
+            {QStringLiteral("visible"), props.value(QStringLiteral("visible"), true).toBool()},
+            {QStringLiteral("sep"), props.value(QStringLiteral("type")).toString() == QLatin1String("separator")},
+            {QStringLiteral("marca"), tipoMarca == QLatin1String("checkmark") ? 1 : tipoMarca == QLatin1String("radio") ? 2 : 0},
+            {QStringLiteral("marcado"), props.value(QStringLiteral("toggle-state")).toInt() == 1},
+            {QStringLiteral("hijos"), limpios}};
+}
+
 // ---------------------------------------------------------------- vigilante
 VigilanteBandeja::VigilanteBandeja(BandejaSistema *bandeja)
     : QObject(bandeja), m_bandeja(bandeja)
@@ -71,6 +129,13 @@ BandejaSistema::BandejaSistema(QObject *padre) : QObject(padre)
 {
     qDBusRegisterMetaType<Pixmap>();
     qDBusRegisterMetaType<QList<Pixmap>>();
+    // Iconos en píxeles de la sesión anterior: fuera (están en la RAM, tmpfs)
+    m_dirIconos = qEnvironmentVariable("XDG_RUNTIME_DIR", QDir::tempPath()) + QStringLiteral("/titan-bandeja");
+    QDir(m_dirIconos).removeRecursively();
+    connect(this, &BandejaSistema::cambiado, this, [this]() {
+        if (m_abierta && m_menu.isEmpty() && elementos().isEmpty())
+            cerrar();
+    });
     QDBusConnection bus = QDBusConnection::sessionBus();
     if (!bus.isConnected())
         return;
@@ -134,6 +199,8 @@ void BandejaSistema::quitar(const QString &servicioCompleto)
 {
     if (!m_elementos.remove(servicioCompleto))
         return;
+    if (m_menuDe == servicioCompleto)
+        cerrar();
     m_orden.removeAll(servicioCompleto);
     emit desregistrado(servicioCompleto);
     emit cambiado();
@@ -180,6 +247,11 @@ void BandejaSistema::leer(const QString &id)
         if (e.titulo.isEmpty())
             e.titulo = props.value(QStringLiteral("Id")).toString();
         e.pasivo = props.value(QStringLiteral("Status")).toString() == QLatin1String("Passive");
+        e.soloMenu = props.value(QStringLiteral("ItemIsMenu")).toBool();
+        const QVariant menu = props.value(QStringLiteral("Menu"));
+        e.rutaMenu = menu.canConvert<QDBusObjectPath>() ? menu.value<QDBusObjectPath>().path() : menu.toString();
+        if (e.rutaMenu == QLatin1String("/"))
+            e.rutaMenu.clear();
         e.icono = iconoDe(props, id);
         emit cambiado();
     });
@@ -221,7 +293,7 @@ QString BandejaSistema::iconoDe(const QVariantMap &props, const QString &id) con
                 for (int x = 0; x < mejor.ancho; ++x)
                     dst[x] = qFromBigEndian(src[y * mejor.ancho + x]);
             }
-            const QString dir = qEnvironmentVariable("XDG_RUNTIME_DIR", QDir::tempPath()) + QStringLiteral("/titan-bandeja");
+            const QString &dir = m_dirIconos;
             QDir().mkpath(dir);
             const QByteArray h = QCryptographicHash::hash(mejor.datos, QCryptographicHash::Md5).toHex().left(12);
             const QString f = dir + QLatin1Char('/') + QString::fromLatin1(h) + QStringLiteral(".png");
@@ -252,10 +324,21 @@ void BandejaSistema::activar(const QString &id, int x, int y)
 {
     if (!m_elementos.contains(id))
         return;
-    const Elemento &e = m_elementos[id];
+    const Elemento e = m_elementos.value(id);
+    if (e.soloMenu && !e.rutaMenu.isEmpty()) {
+        abrirMenu(id);
+        return;
+    }
+    cerrar();
     QDBusMessage m = QDBusMessage::createMethodCall(e.bus, e.ruta, kItem, QStringLiteral("Activate"));
     m << x << y;
-    QDBusConnection::sessionBus().asyncCall(m);
+    auto *espera = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(m, 2000), this);
+    connect(espera, &QDBusPendingCallWatcher::finished, this, [this, id, e](QDBusPendingCallWatcher *w) {
+        w->deleteLater();
+        // Apps que no saben «activarse» (muchas con libappindicator): su menú
+        if (w->isError() && !e.rutaMenu.isEmpty())
+            abrirMenu(id);
+    });
 }
 
 void BandejaSistema::menu(const QString &id, int x, int y)
@@ -263,6 +346,11 @@ void BandejaSistema::menu(const QString &id, int x, int y)
     if (!m_elementos.contains(id))
         return;
     const Elemento e = m_elementos.value(id);
+    if (!e.rutaMenu.isEmpty()) {
+        abrirMenu(id);
+        return;
+    }
+    cerrar();
     QDBusMessage m = QDBusMessage::createMethodCall(e.bus, e.ruta, kItem, QStringLiteral("ContextMenu"));
     m << x << y;
     auto *espera = new QDBusPendingCallWatcher(QDBusConnection::sessionBus().asyncCall(m, 2000), this);
@@ -270,9 +358,78 @@ void BandejaSistema::menu(const QString &id, int x, int y)
         w->deleteLater();
         if (!w->isError())
             return;
-        // Sin ContextMenu (menú solo por dbusmenu): lo que la app haga con el clic secundario
+        // Sin ContextMenu: lo que la app haga con el clic secundario
         QDBusMessage s = QDBusMessage::createMethodCall(e.bus, e.ruta, kItem, QStringLiteral("SecondaryActivate"));
         s << x << y;
         QDBusConnection::sessionBus().asyncCall(s);
     });
+}
+
+void BandejaSistema::abrirMenu(const QString &id)
+{
+    const Elemento e = m_elementos.value(id);
+    if (e.rutaMenu.isEmpty())
+        return;
+    const QString kMenu = QStringLiteral("com.canonical.dbusmenu");
+    QDBusConnection bus = QDBusConnection::sessionBus();
+    // Algunas apps rellenan el menú justo antes de mostrarlo
+    QDBusMessage antes = QDBusMessage::createMethodCall(e.bus, e.rutaMenu, kMenu, QStringLiteral("AboutToShow"));
+    antes << 0;
+    bus.asyncCall(antes, 1000);
+
+    QDBusMessage m = QDBusMessage::createMethodCall(e.bus, e.rutaMenu, kMenu, QStringLiteral("GetLayout"));
+    m << 0 << -1 << QStringList();
+    auto *espera = new QDBusPendingCallWatcher(bus.asyncCall(m, 3000), this);
+    connect(espera, &QDBusPendingCallWatcher::finished, this, [this, id, e](QDBusPendingCallWatcher *w) {
+        w->deleteLater();
+        const QDBusMessage r = w->reply();
+        if (r.type() != QDBusMessage::ReplyMessage || r.arguments().size() < 2 || !m_elementos.contains(id)) {
+            cerrar();
+            return;
+        }
+        const QVariantMap raiz = leerNodo(r.arguments().at(1).value<QDBusArgument>());
+        const QVariantList entradas = raiz.value(QStringLiteral("hijos")).toList();
+        if (entradas.isEmpty()) {
+            cerrar();
+            return;
+        }
+        m_menu = entradas;
+        m_menuDe = id;
+        m_menuTitulo = e.titulo;
+        m_abierta = true;
+        emit abiertaCambiada();
+    });
+}
+
+void BandejaSistema::pulsarMenu(int entrada)
+{
+    if (!m_elementos.contains(m_menuDe))
+        return cerrar();
+    const Elemento e = m_elementos.value(m_menuDe);
+    QDBusMessage m = QDBusMessage::createMethodCall(e.bus, e.rutaMenu, QStringLiteral("com.canonical.dbusmenu"),
+                                                    QStringLiteral("Event"));
+    m << entrada << QStringLiteral("clicked") << QVariant::fromValue(QDBusVariant(0)) << uint(0);
+    QDBusConnection::sessionBus().asyncCall(m);
+    cerrar();
+}
+
+void BandejaSistema::alternar()
+{
+    if (m_abierta)
+        return cerrar();
+    if (elementos().isEmpty())
+        return;
+    m_abierta = true;
+    emit abiertaCambiada();
+}
+
+void BandejaSistema::cerrar()
+{
+    if (!m_abierta && m_menu.isEmpty())
+        return;
+    m_abierta = false;
+    m_menu.clear();
+    m_menuDe.clear();
+    m_menuTitulo.clear();
+    emit abiertaCambiada();
 }

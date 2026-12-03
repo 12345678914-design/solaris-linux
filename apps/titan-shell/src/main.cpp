@@ -520,6 +520,32 @@ int main(int argc, char *argv[])
             QObject::connect(&shellBackend, &ShellBackend::bootSplashFinishedChanged, win, actualizar);
             QObject::connect(&shellBackend, &ShellBackend::lockScreenActiveChanged, win, actualizar);
             QObject::connect(&prefs, &TitanPrefs::cambiado, win, actualizar);
+        } else if (name == QStringLiteral("bandejaWindow")) {
+            // Desglose del ⌃ (Islas): pantalla completa para cerrar con un
+            // clic fuera; zona -1: no se aparta de la franja de las islas
+            LayerShellQt::Window::Anchors a = LayerShellQt::Window::AnchorTop;
+            a |= LayerShellQt::Window::AnchorBottom;
+            a |= LayerShellQt::Window::AnchorLeft;
+            a |= LayerShellQt::Window::AnchorRight;
+            configurarCapa(win, LayerShellQt::Window::LayerOverlay, a, -1, QStringLiteral("titan-bandeja"),
+                           LayerShellQt::Window::KeyboardInteractivityOnDemand, false);
+            QObject::connect(&bandeja, &BandejaSistema::abiertaCambiada, win, [win, &bandeja, &shellBackend]() {
+                win->setVisible(bandeja.abierta() && !shellBackend.lockScreenActive());
+                if (win->isVisible())
+                    win->requestActivate();
+            });
+            // Se cierra al bloquear o al abrir otro panel
+            auto cerrarBandeja = [&bandeja, &shellBackend]() {
+                if (shellBackend.lockScreenActive() || shellBackend.controlCenterVisible()
+                    || shellBackend.calendarioVisible() || shellBackend.notificationCenterVisible()
+                    || shellBackend.launcherVisible())
+                    bandeja.cerrar();
+            };
+            QObject::connect(&shellBackend, &ShellBackend::lockScreenActiveChanged, &bandeja, cerrarBandeja);
+            QObject::connect(&shellBackend, &ShellBackend::controlCenterVisibleChanged, &bandeja, cerrarBandeja);
+            QObject::connect(&shellBackend, &ShellBackend::calendarioVisibleChanged, &bandeja, cerrarBandeja);
+            QObject::connect(&shellBackend, &ShellBackend::notificationCenterVisibleChanged, &bandeja, cerrarBandeja);
+            QObject::connect(&shellBackend, &ShellBackend::launcherVisibleChanged, &bandeja, cerrarBandeja);
         } else if (name == QStringLiteral("dockWindow")) {
             LayerShellQt::Window::Anchors a = LayerShellQt::Window::AnchorBottom;
             a |= LayerShellQt::Window::AnchorLeft;

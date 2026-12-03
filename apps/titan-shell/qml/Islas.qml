@@ -24,9 +24,12 @@ Item {
     readonly property real yIsla: height - alto - margen
     readonly property real origenY: (Screen.height > 0 ? Screen.height : height) - height
 
-    property bool bandejaAbierta: false
+    readonly property bool bandejaAbierta: (typeof bandeja !== "undefined") && bandeja.abierta
     readonly property var elementosBandeja: (typeof bandeja !== "undefined") ? bandeja.elementos : []
-    onElementosBandejaChanged: if (elementosBandeja.length === 0) bandejaAbierta = false
+    // Para el desglose (BandejaEmergente, en su propia ventana): de dónde sale
+    readonly property real chevronCentroX: derecha.x + fila.x + chevron.x + chevron.width / 2
+    readonly property bool reloj24h: { prefs.version; return prefs.b("Barra/reloj24h") }
+    readonly property bool segundos: { prefs.version; return prefs.b("Barra/segundos") }
 
     property date ahora: new Date()
     Timer { interval: 1000; running: true; repeat: true; onTriggered: islas.ahora = new Date() }
@@ -36,14 +39,11 @@ Item {
         if (!islas.Window.window) return
         var r = [Qt.rect(izquierda.x - 4, yIsla - 4, izquierda.width + 8, alto + 8),
                  Qt.rect(derecha.x - 4, yIsla - 4, derecha.width + 8, alto + 8)]
-        if (bandejaAbierta)
-            r.push(Qt.rect(popBandeja.x - 4, popBandeja.y - 4, popBandeja.width + 8, popBandeja.height + 8))
         shellBackend.ponerMascara(islas.Window.window, r)
     }
     Timer { id: retrasoMascara; interval: 30; onTriggered: islas.actualizarMascara() }
     onWidthChanged: retrasoMascara.restart()
     onHeightChanged: retrasoMascara.restart()
-    onBandejaAbiertaChanged: retrasoMascara.restart()
     Component.onCompleted: retrasoMascara.restart()
 
     // ======================= Izquierda: Buscar y avisos =======================
@@ -202,7 +202,7 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: islas.bandejaAbierta = !islas.bandejaAbierta
+                    onClicked: bandeja.alternar()
                 }
             }
 
@@ -282,6 +282,10 @@ Item {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: shellBackend.toggleControlCenter()
                 }
+                ToolTipInti {
+                    visible: zonaGrupo.containsMouse && shellBackend.hasBattery && !shellBackend.controlCenterVisible
+                    texto: "Batería " + shellBackend.batteryPercent + " %" + (shellBackend.isCharging ? " · cargando" : "")
+                }
             }
 
             // Reloj: abre el calendario
@@ -296,7 +300,8 @@ Item {
                     id: hora
                     anchors.horizontalCenter: parent.horizontalCenter
                     anchors.bottom: parent.verticalCenter; anchors.bottomMargin: -1
-                    text: Qt.formatTime(islas.ahora, "HH:mm")
+                    text: Qt.formatTime(islas.ahora, (islas.reloj24h ? "HH:mm" : "h:mm") + (islas.segundos ? ":ss" : "")
+                                                 + (islas.reloj24h ? "" : " AP"))
                     color: islas.tinta
                     font.pixelSize: 15; font.weight: Font.DemiBold
                 }
@@ -332,78 +337,6 @@ Item {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: windowTracker.mostrarEscritorio()
-                }
-            }
-        }
-    }
-
-    // ======================= Desglose de la bandeja =======================
-    Item {
-        id: popBandeja
-        readonly property int columnas: Math.min(4, Math.max(1, islas.elementosBandeja.length))
-        width: Math.max(190, columnas * 44 + 24)
-        height: Math.ceil(islas.elementosBandeja.length / columnas) * 44 + 46
-        x: Math.min(islas.width - 14 - width, derecha.x + chevron.x + 10 + chevron.width / 2 - width / 2)
-        y: islas.yIsla - height - 16
-        visible: islas.bandejaAbierta
-        opacity: islas.bandejaAbierta ? 1 : 0
-        Behavior on opacity { NumberAnimation { duration: 140 } }
-        onXChanged: retrasoMascara.restart()
-        onHeightChanged: retrasoMascara.restart()
-
-        // La gota sale de la isla: forma + cuello hasta el ⌃
-        CristalLiquido {
-            x: 0; y: 0
-            width: popBandeja.width; height: popBandeja.height + 16
-            oscuro: islas.oscuro
-            origenX: popBandeja.x
-            origenY: islas.origenY + popBandeja.y
-            readonly property real cx: derecha.x + chevron.x + 10 + chevron.width / 2 - popBandeja.x
-            formas: [Qt.rect(0, 0, popBandeja.width, popBandeja.height), Qt.rect(cx - 9, popBandeja.height + 2, 18, 18)]
-            radios: [24, 9, 0]
-            union_: 14
-        }
-        Text {
-            x: 14; y: 12
-            text: "Apps en segundo plano"
-            color: islas.tintaSuave
-            font.pixelSize: 11
-        }
-        Grid {
-            x: 12; y: 34
-            columns: popBandeja.columnas
-            spacing: 0
-            Repeater {
-                model: islas.elementosBandeja
-                delegate: Item {
-                    required property var modelData
-                    width: 44; height: 44
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: 38; height: 38; radius: 12
-                        color: zonaElemento.containsMouse ? islas.resalte : "transparent"
-                    }
-                    Image {
-                        anchors.centerIn: parent
-                        width: 24; height: 24
-                        sourceSize: Qt.size(48, 48)
-                        source: modelData.icono
-                        smooth: true
-                    }
-                    MouseArea {
-                        id: zonaElemento
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: (raton) => {
-                            var p = mapToGlobal(raton.x, raton.y)
-                            if (raton.button === Qt.RightButton) bandeja.menu(modelData.id, p.x, p.y)
-                            else bandeja.activar(modelData.id, p.x, p.y)
-                            islas.bandejaAbierta = false
-                        }
-                    }
-                    ToolTipInti { texto: modelData.titulo; visible: zonaElemento.containsMouse && texto !== "" }
                 }
             }
         }
