@@ -43,6 +43,7 @@ HEADERS += \
     src/DesktopBackend.h \
     src/WayfireIpc.h \
     src/AsistenteAcople.h \
+    src/IconosTema.h \
     src/ColaApps.h \
     src/Mpris.h \
     ../titan-common/ThemeManager.h \

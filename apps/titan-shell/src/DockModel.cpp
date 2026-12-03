@@ -188,7 +188,7 @@ void DockModel::initDefaultPinnedApps()
     addPinned(QStringLiteral("titan-musica"), QStringLiteral("Música"), QStringLiteral("qrc:/icons/music-app.png"), QStringLiteral("titan-musica"));
     addPinned(QStringLiteral("titan-terminal"), QStringLiteral("Terminal"), QStringLiteral("qrc:/icons/terminal.png"), QStringLiteral("titan-terminal"));
     addPinned(QStringLiteral("titan-settings"), QStringLiteral("Ajustes"), QStringLiteral("qrc:/icons/system.png"), QStringLiteral("titan-settings"));
-    addPinned(QStringLiteral("org.kde.discover"), QStringLiteral("App Store"), QStringLiteral("qrc:/icons/apps-folder.png"), QStringLiteral("plasma-discover"));
+    addPinned(QStringLiteral("org.kde.discover"), QStringLiteral("App Store"), QStringLiteral("qrc:/icons/tienda.png"), QStringLiteral("plasma-discover"));
     addPinned(QStringLiteral("titan-acerca"), QStringLiteral("Acerca de Inti OS"), QStringLiteral("qrc:/icons/about.png"), QStringLiteral("titan-acerca"));
     addPinned(QStringLiteral("titan-trash"), QStringLiteral("Papelera"), QStringLiteral("qrc:/icons/trash.png"), QStringLiteral("titan-finder ") + QDir::homePath() + QStringLiteral("/.local/share/Trash/files"));
 }
@@ -218,11 +218,12 @@ void DockModel::loadPinnedApps()
                     app[QStringLiteral("exec")] = QStringLiteral("plasma-discover");
                 }
                 // La App Store guardada con el icono del disco salia en blanco
-                // con un acento distinto del azul: se pasa al icono interno.
+                // con un acento distinto del azul: se pasa al icono interno
+                // (la bolsa desde 2026-12; antes era apps-folder.png).
                 if (app[QStringLiteral("appId")].toString() == QStringLiteral("org.kde.discover")) {
                     const QString ic = app[QStringLiteral("icon")].toString();
                     if (ic.isEmpty() || ic.contains(QStringLiteral("apps-folder.png")) || !ic.contains(QLatin1Char('/')))
-                        app[QStringLiteral("icon")] = QStringLiteral("qrc:/icons/apps-folder.png");
+                        app[QStringLiteral("icon")] = QStringLiteral("qrc:/icons/tienda.png");
                 }
                 app[QStringLiteral("running")] = false;
                 app[QStringLiteral("hasWindow")] = false;

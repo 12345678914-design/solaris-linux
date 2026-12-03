@@ -122,7 +122,7 @@ inline QString iconoPropio(const QString &exec)
         {QStringLiteral("titan-calendar"), QStringLiteral("qrc:/icons/calendar.png")},
         {QStringLiteral("titan-clock"), QStringLiteral("qrc:/icons/clock.png")},
         {QStringLiteral("titan-video"), QStringLiteral("qrc:/icons/video.png")},
-        {QStringLiteral("plasma-discover"), QStringLiteral("qrc:/icons/apps-folder.png")},
+        {QStringLiteral("plasma-discover"), QStringLiteral("qrc:/icons/tienda.png")},
         {QStringLiteral("titan-settings"), QStringLiteral("qrc:/icons/system.png")},
         {QStringLiteral("onlyoffice-desktopeditors"), QStringLiteral("qrc:/icons/onlyoffice.png")},
         {QStringLiteral("titan-acerca"), QStringLiteral("qrc:/icons/about.png")},

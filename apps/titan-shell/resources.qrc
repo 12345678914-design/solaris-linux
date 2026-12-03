@@ -45,6 +45,35 @@
         <file>icons/safari.png</file>
         <file>icons/vscode.png</file>
         <file>icons/trash.png</file>
+        <file>icons/tienda.png</file>
+        <file>icons/bienvenida.png</file>
+        <file>icons/manual.png</file>
+        <file>icons/atajos.png</file>
+        <file>icons/teclado.png</file>
+        <file>icons/informe.png</file>
+        <file>icons/grabar.png</file>
+        <file>icons/instalar.png</file>
+        <file>icons/oscuro/about.png</file>
+        <file>icons/oscuro/atajos.png</file>
+        <file>icons/oscuro/bienvenida.png</file>
+        <file>icons/oscuro/calculator.png</file>
+        <file>icons/oscuro/calendar.png</file>
+        <file>icons/oscuro/clock.png</file>
+        <file>icons/oscuro/finder.png</file>
+        <file>icons/oscuro/grabar.png</file>
+        <file>icons/oscuro/informe.png</file>
+        <file>icons/oscuro/instalar.png</file>
+        <file>icons/oscuro/manual.png</file>
+        <file>icons/oscuro/monitor.png</file>
+        <file>icons/oscuro/music.png</file>
+        <file>icons/oscuro/music-app.png</file>
+        <file>icons/oscuro/pictures.png</file>
+        <file>icons/oscuro/system.png</file>
+        <file>icons/oscuro/teclado.png</file>
+        <file>icons/oscuro/terminal.png</file>
+        <file>icons/oscuro/tienda.png</file>
+        <file>icons/oscuro/trash.png</file>
+        <file>icons/oscuro/video.png</file>
         <file>icons/system.png</file>
         <file>icons/developer.png</file>
         <file>icons/folder.png</file>

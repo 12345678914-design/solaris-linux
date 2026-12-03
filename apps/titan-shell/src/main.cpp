@@ -9,6 +9,7 @@
 #include "LauncherBackend.h"
 #include "DesktopBackend.h"
 #include "ThemeManager.h"
+#include "IconosTema.h"
 #include "Mpris.h"
 #include "Portapapeles.h"
 #include "TitanPrefs.h"
@@ -392,6 +393,17 @@ int main(int argc, char *argv[])
         ThemeManager::instance()->setSincronizaSistema(true);
 
     QQmlApplicationEngine engine;
+    // Iconos de Inti en su versión oscura con el tema oscuro; al cambiar de
+    // tema se recargan los que están a la vista
+    IconosTema iconosTema;
+    engine.addUrlInterceptor(&iconosTema);
+    QObject::connect(ThemeManager::instance(), &ThemeManager::themeChanged, &engine,
+                     [&engine, oscuro = ThemeManager::instance()->isDark()]() mutable {
+        if (ThemeManager::instance()->isDark() == oscuro)
+            return;
+        oscuro = ThemeManager::instance()->isDark();
+        IconosTema::recargar(engine);
+    });
     engine.addImageProvider(QStringLiteral("tinte"), new TitanTinte); // carpetas con el acento
     engine.rootContext()->setContextProperty(QStringLiteral("titanThemeManager"), ThemeManager::instance());
     engine.rootContext()->setContextProperty(QStringLiteral("prefs"), &prefs);
