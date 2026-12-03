@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# build-iso.sh - construye la ISO en vivo de Inti OS 1.8 con archiso.
+# build-iso.sh - construye la ISO en vivo de Inti OS con archiso.
 #
 # Que hace, en orden:
 #   1. comprueba que el host tiene lo necesario (Arch, archiso, xorriso, disco)
@@ -25,8 +25,8 @@
 # colarse.
 #
 # Variables de entorno:
-#   TITAN_VERSION   version de la ISO            (1.8)
-#   TITAN_CODENAME  apodo de la release          (TITÁN)
+#   TITAN_VERSION   version de la ISO            (INTI_VERSION de VERSION)
+#   TITAN_CODENAME  apodo de la release          (INTI_CODENAME de VERSION)
 #   TITAN_OUT       directorio de salida         (<distro>/out)
 #   TITAN_WORK      directorio de trabajo        (<proyecto>/build/archiso)
 #   TITAN_SKIP_APP  1 = no recompilar el CLI titan
@@ -41,8 +41,11 @@ PROJECT="$(cd "${DISTRO}/.." && pwd)"
 PROFILE="${DISTRO}/iso/titan"
 APP="${DISTRO}/apps/titan-cli"
 
-TITAN_VERSION="${TITAN_VERSION:-1.8}"
-TITAN_CODENAME="${TITAN_CODENAME:-TITÁN}"
+# La version vive en un solo sitio: el archivo VERSION de la raiz
+_de_version() { sed -n "s/^$1=//p" "${DISTRO}/VERSION" 2>/dev/null | head -n 1; }
+TITAN_VERSION="${TITAN_VERSION:-$(_de_version INTI_VERSION)}"
+TITAN_CODENAME="${TITAN_CODENAME:-$(_de_version INTI_CODENAME)}"
+[[ -n "${TITAN_VERSION}" ]] || { echo "Falta INTI_VERSION en ${DISTRO}/VERSION" >&2; exit 1; }
 TITAN_BUILD_DATE="${TITAN_BUILD_DATE:-$(date -u +%Y-%m-%d)}"
 OUT_DIR="${TITAN_OUT:-${DISTRO}/out}"
 WORK_DIR="${TITAN_WORK:-${PROJECT}/build/archiso}"

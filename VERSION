@@ -1,0 +1,5 @@
+# Versión de Inti OS: la única fuente. La leen la ISO (scripts/build-iso.sh,
+# iso/titan/profiledef.sh), los paquetes [inti] (scripts/construir-repo-inti.sh
+# añade .N, el número de commits) y las apps (apps/titan-common/inti-version.pri).
+INTI_VERSION=2.0
+INTI_CODENAME=inti-os

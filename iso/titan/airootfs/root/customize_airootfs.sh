@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Inti OS 1.8 - personalizacion de la ISO en vivo.
+# Inti OS - personalizacion de la ISO en vivo.
 #
 # Lo ejecuta archiso DENTRO del chroot de airootfs, despues de pacstrap.
 # Por eso se puede escribir /usr/lib/os-release y /etc/passwd: aqui ya no hay
@@ -25,44 +25,26 @@ if [[ -r /etc/titan-build.env ]]; then
   # shellcheck disable=SC1091
   . /etc/titan-build.env
 fi
-TITAN_VERSION="${TITAN_VERSION:-1.8}"
-TITAN_CODENAME="${TITAN_CODENAME:-TITÁN}"
+# Sin titan-build.env (perfil usado a mano): los del archivo VERSION de la raíz
+TITAN_VERSION="${TITAN_VERSION:-2.0}"
+TITAN_CODENAME="${TITAN_CODENAME:-inti-os}"
 TITAN_VARIANT="${TITAN_VARIANT:-live}"
 TITAN_BUILD_DATE="${TITAN_BUILD_DATE:-$(date -u +%Y-%m-%d)}"
 TITAN_KERNEL_PKG="${TITAN_KERNEL_PKG:-linux-titanlinux}"
 
 # ---------------------------------------------------------------- 1. identidad
 
-log "identidad: Titan Linux ${TITAN_VERSION} (${TITAN_CODENAME})"
+log "identidad: Inti OS ${TITAN_VERSION} (${TITAN_CODENAME})"
 
-cat >/usr/lib/os-release <<EOF
-NAME="Titan Linux"
-PRETTY_NAME="Titan Linux ${TITAN_VERSION} (${TITAN_CODENAME})"
-VERSION_ID="${TITAN_VERSION}"
-VERSION="${TITAN_VERSION} (${TITAN_CODENAME})"
-# ID=arch es deliberado: Titan Linux es una derivada de Arch y pacman, los
-# hooks y las herramientas de /etc dependen de ese identificador.
-ID=arch
-ID_LIKE=arch
-ANSI_COLOR="38;2;56;214;255"
-HOME_URL="https://github.com/titan-linux"
-SUPPORT_URL="https://github.com/titan-linux/issues"
-BUG_REPORT_URL="https://github.com/titan-linux/issues"
-LOGO=titanlinux-logo
-EOF
+# El formato vive en /usr/lib/titan/inti-identidad (también lo usa el paquete
+# inti-os para los sistemas instalados)
+bash /usr/lib/titan/inti-identidad "${TITAN_VERSION}" "${TITAN_CODENAME}" "${TITAN_VARIANT}" \
+  /usr/lib/os-release /etc/titan-release "${TITAN_BUILD_DATE}"
 ln -sf ../usr/lib/os-release /etc/os-release
-
-cat >/etc/titan-release <<EOF
-NAME="Titan Linux"
-PRETTY_NAME="Titan Linux ${TITAN_VERSION} (${TITAN_CODENAME})"
-VERSION="${TITAN_VERSION}"
-VERSION_ID="${TITAN_VERSION}"
-CODENAME="${TITAN_CODENAME}"
-BUILD_DATE="${TITAN_BUILD_DATE}"
-VARIANT="${TITAN_VARIANT}"
-ID=titan
-ID_LIKE=arch
-EOF
+# Plantillas del sistema instalado (las mismas que lleva el paquete inti-os,
+# que la ISO registra sin copiar ficheros): el hook 90-inti-identidad las usa
+bash /usr/lib/titan/inti-identidad "${TITAN_VERSION}" "${TITAN_CODENAME}" installed \
+  /usr/lib/inti/os-release /usr/lib/inti/titan-release
 
 printf 'titan\n' >/etc/hostname
 
@@ -102,7 +84,7 @@ log "usuario: titan"
 
 if ! getent passwd titan >/dev/null; then
   useradd --create-home --home-dir /home/titan --shell /bin/bash \
-          --comment "Titan Linux" --groups wheel titan
+          --comment "Inti OS" --groups wheel titan
 fi
 for grp in video input audio storage optical power; do
   if getent group "${grp}" >/dev/null 2>&1; then

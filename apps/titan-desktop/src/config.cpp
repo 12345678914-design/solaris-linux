@@ -1,3 +1,4 @@
+#include "IntiVersion.h"
 #include "config.h"
 
 #include <QCoreApplication>
@@ -89,12 +90,12 @@ QString Config::valor(const QString &clave, const QString &defecto) const
 QString Config::soNombre() const
 {
     return valor(QStringLiteral("TITAN_SO_NOMBRE"),
-                 QStringLiteral("Titan Linux"));
+                 inti::nombre());
 }
 
 QString Config::soVersion() const
 {
-    return valor(QStringLiteral("TITAN_SO_VERSION"), QStringLiteral("1.8"));
+    return valor(QStringLiteral("TITAN_SO_VERSION"), inti::version());
 }
 
 QString Config::soId() const

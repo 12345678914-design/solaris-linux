@@ -1,3 +1,4 @@
+#include "IntiVersion.h"
 #include "acerca.h"
 
 #include "config.h"
@@ -131,8 +132,8 @@ QString leerGpu()
 DatosEquipo leerDatosEquipo()
 {
     DatosEquipo datos;
-    datos.os = QStringLiteral("Inti OS");
-    datos.version = QStringLiteral("1.8 · Fácil, rápido y privado");
+    datos.os = inti::nombre();
+    datos.version = inti::versionLarga();
     datos.kernel = QSysInfo::kernelType() + QStringLiteral(" ") + QSysInfo::kernelVersion();
     datos.equipo = QSysInfo::machineHostName();
     if (datos.equipo.isEmpty()) {

@@ -58,3 +58,5 @@ HEADERS += \
 RESOURCES += resources.qrc
 
 DESTDIR = .
+
+include(../titan-common/inti-version.pri)

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
 # shellcheck disable=SC2034
 #
-# Inti OS 1.8 - archiso profile (FASE 5 del proyecto).
+# Inti OS - archiso profile (FASE 5 del proyecto).
 #
 # Live ISO de Inti OS. El sistema arranca con systemd dentro de la
 # imagen, entra con autologin en tty1 (y en ttyS0, para QEMU headless) y
 # ofrece el comando basico de Linux mas `titan` / `fastfetch`.
 #
 # Variables de entorno que fija scripts/build-iso.sh:
-#   TITAN_VERSION   version de la ISO (por defecto 1.8)
+#   TITAN_VERSION   version de la ISO (por defecto, la del archivo VERSION de la raiz)
 #   TITAN_CODENAME  apodo de la release
 #   TITAN_REPO      ruta del repositorio local con linux-titanlinux
 
@@ -16,7 +16,7 @@ iso_name="inti-os"
 iso_label="INTI_$(date --date="@${SOURCE_DATE_EPOCH:-$(date +%s)}" +%Y%m)"
 iso_publisher="Inti OS Project <https://github.com/solaris-linux>"
 iso_application="Inti OS"
-iso_version="${TITAN_VERSION:-1.8}"
+iso_version="${TITAN_VERSION:-$(sed -n 's/^INTI_VERSION=//p' "$(dirname "${BASH_SOURCE[0]}")/../../VERSION" 2>/dev/null | head -n 1)}"
 install_dir="titan"
 buildmodes=('iso')
 bootmodes=('bios.syslinux'
@@ -56,6 +56,7 @@ file_permissions=(
   ["/usr/lib/titan/titan-greeter-sesion"]="0:0:755"
   ["/usr/lib/titan/titan-arranque-grafico"]="0:0:755"
   ["/usr/lib/titan/titan-sin-3d"]="0:0:755"
+  ["/usr/lib/titan/inti-identidad"]="0:0:755"
   ["/usr/lib/titan/titan-grafica-nvidia"]="0:0:755"
   ["/usr/lib/titan/titan-terminal-buscar"]="0:0:755"
   ["/usr/lib/titan/titan-nucleo-anterior"]="0:0:755"

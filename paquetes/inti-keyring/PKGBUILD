@@ -3,7 +3,7 @@
 # scripts/crear-clave-inti.sh; la clave PRIVADA nunca sale del equipo de
 # quien publica.
 pkgname=inti-keyring
-pkgver=${INTI_VERSION:-1.8.0}
+pkgver=${INTI_VERSION:-2.0.0}
 pkgrel=1
 pkgdesc="Inti OS: clave para comprobar que las actualizaciones de Inti son auténticas"
 arch=('any')

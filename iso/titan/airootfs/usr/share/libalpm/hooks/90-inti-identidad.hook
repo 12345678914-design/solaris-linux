@@ -1,0 +1,19 @@
+# Inti OS: el sistema se presenta como Inti OS (os-release). Una actualización
+# de Arch (filesystem) vuelve a dejar el os-release de Arch: se pone el de
+# Inti justo después. También al actualizar inti-os (versión nueva).
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Path
+Target = usr/lib/os-release
+
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = inti-os
+
+[Action]
+Description = Poniendo la identidad de Inti OS...
+When = PostTransaction
+Exec = /usr/lib/titan/inti-identidad --poner

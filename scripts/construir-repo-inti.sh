@@ -37,9 +37,9 @@ for f in titan-shell titan-settings; do
     error "Falta ${f} compilado: ejecuta antes 'make apps'"
 done
 
-# Versión: 1.8.<número de commits>, siempre creciente en la rama
-base="$(sed -n 's/^TITAN_VERSION="${TITAN_VERSION:-\(.*\)}"$/\1/p' "${raiz}/iso/titan/airootfs/root/customize_airootfs.sh" 2>/dev/null | head -n 1)"
-[[ -n "${base}" ]] || base="1.8"
+# Versión: <VERSION>.<número de commits> (2.0.N), siempre creciente en la rama
+base="$(sed -n 's/^INTI_VERSION=//p' "${raiz}/VERSION" 2>/dev/null | head -n 1)"
+[[ -n "${base}" ]] || error "Falta INTI_VERSION en ${raiz}/VERSION"
 version="${INTI_VERSION_FORZADA:-${base}.$(git -C "${raiz}" rev-list --count HEAD)}"
 if [[ -n "$(git -C "${raiz}" status --porcelain -- apps iso/titan/airootfs paquetes 2>/dev/null)" ]]; then
   aviso "Hay cambios sin commit: la versión ${version} no corresponde exactamente a un commit"

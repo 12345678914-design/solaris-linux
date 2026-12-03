@@ -1,4 +1,4 @@
-# TITAN LINUX / INTI OS (1.8.0) - GUÍA MAESTRA DE COMANDOS E INSTRUCCIONES
+# INTI OS (2.0) - GUÍA MAESTRA DE COMANDOS E INSTRUCCIONES
 
 Esta guía contiene todos los comandos y procedimientos necesarios para mantener el proyecto **al corriente, compilarlo, verificarlo, probarlo en máquina virtual y generar la imagen ISO final**.
 
@@ -110,7 +110,7 @@ sudo make iso
 3. Construye el sistema raíz (`airootfs`) mediante `mkarchiso`.
 4. Aplica las configuraciones de Labwc, temas visuales *Titan-macOS*, iconos y reglas de hardware.
 5. Deposita la imagen ISO terminada en la carpeta:  
-   `out/inti-os-1.8-x86_64.iso` (o `out/titan-linux-*.iso`).
+   `out/inti-os-2.0-x86_64.iso` (o `out/titan-linux-*.iso`).
 
 ---
 
@@ -142,7 +142,7 @@ Una vez generada la ISO, puedes grabarla en un pendrive USB para instalar Inti O
 Identifica tu memoria USB con `lsblk` (por ejemplo `/dev/sdb`, **nunca el disco principal `/dev/nvme0n1` o `/dev/sda`**):
 
 ```bash
-sudo dd if=out/inti-os-1.8-x86_64.iso of=/dev/sdX bs=4M status=progress oflag=sync
+sudo dd if=out/inti-os-2.0-x86_64.iso of=/dev/sdX bs=4M status=progress oflag=sync
 ```
 *(Reemplaza `/dev/sdX` por la letra real de tu memoria USB).*
 

@@ -62,3 +62,5 @@ HEADERS += \
     ../titan-panel/src/tareas.h
 
 RESOURCES += resources.qrc
+
+include(../titan-common/inti-version.pri)

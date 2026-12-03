@@ -10,7 +10,7 @@
 
 pkgbase=inti
 pkgname=(inti-apps inti-herramientas inti-wayfire-plugins inti-tema inti-config inti-os)
-pkgver=${INTI_VERSION:-1.8.0}
+pkgver=${INTI_VERSION:-2.0.0}
 pkgrel=1
 pkgdesc="Inti OS"
 arch=('x86_64')
@@ -157,6 +157,14 @@ package_inti-tema() {
 }
 
 package_inti-os() {
-  pkgdesc="Inti OS: todo lo propio del sistema (paquete que reúne los demás)"
+  pkgdesc="Inti OS: todo lo propio del sistema (paquete que reúne los demás) e identidad (os-release)"
   depends=('inti-apps' 'inti-herramientas' 'inti-wayfire-plugins' 'inti-tema' 'inti-config')
+  # Plantillas de la identidad del sistema instalado; las pone en su sitio
+  # el hook 90-inti-identidad.hook (de inti-herramientas). Versión y apodo
+  # del archivo VERSION (sin el .N del paquete)
+  local version apodo
+  version="$(sed -n 's/^INTI_VERSION=//p' "${INTI_RAIZ}/VERSION" | head -n 1)"
+  apodo="$(sed -n 's/^INTI_CODENAME=//p' "${INTI_RAIZ}/VERSION" | head -n 1)"
+  bash "${_raiz}/usr/lib/titan/inti-identidad" "${version}" "${apodo:-inti-os}" installed \
+    "${pkgdir}/usr/lib/inti/os-release" "${pkgdir}/usr/lib/inti/titan-release"
 }

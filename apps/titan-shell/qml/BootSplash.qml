@@ -52,7 +52,7 @@ Item {
             }
 
             Text {
-                text: "1.8 · Fácil, rápido y privado"
+                text: intiVersion
                 color: "#8e95a5"
                 font.pixelSize: 17
                 font.weight: Font.Normal

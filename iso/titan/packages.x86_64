@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Titan Linux 1.8 - lista de paquetes de la ISO en vivo.
+# Inti OS - lista de paquetes de la ISO en vivo.
 #
 # Criterio: lo minimo para que un Titan Linux arranque y sirva para trabajar
 # desde la consola, mas la cadena de herramientas que el proyecto necesita.

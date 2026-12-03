@@ -1,3 +1,4 @@
+#include "IntiVersion.h"
 #include "TitanTinte.h"
 #include <QTimer>
 #include "ShellBackend.h"
@@ -414,6 +415,7 @@ int main(int argc, char *argv[])
     // Iconos de apps en segundo plano (Steam...) para la bandeja de las islas
     BandejaSistema bandeja;
     engine.rootContext()->setContextProperty(QStringLiteral("bandeja"), &bandeja);
+    engine.rootContext()->setContextProperty(QStringLiteral("intiVersion"), inti::versionLarga());
     AsistenteAcople asistenteAcople(&prefs, &dockModel);
     engine.rootContext()->setContextProperty(QStringLiteral("asistenteAcople"), &asistenteAcople);
     // Abrir apps de una en una (Dock, Launchpad, búsqueda, escritorio)

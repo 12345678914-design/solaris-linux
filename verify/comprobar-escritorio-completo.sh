@@ -797,6 +797,11 @@ contiene apps/titan-settings/qml/EscritorioDockView.qml 'Escritorio/islas' "Isla
 contiene apps/titan-shell/src/BandejaSistema.cpp 'com.canonical.dbusmenu' "Islas: los menús de las apps de la bandeja (Steam, Discord...) se muestran"
 contiene apps/titan-shell/resources.qrc 'qml/BandejaEmergente.qml' "Islas: el desglose de la bandeja se cierra con un clic fuera o Esc"
 contiene apps/titan-shell/src/ShellBackend.cpp 'win->update\(\);' "Islas/Dock: la zona clicable nueva se aplica al momento"
+contiene VERSION '^INTI_VERSION=[0-9]' "Versión: una sola fuente (archivo VERSION)"
+contiene apps/titan-common/inti-version.pri 'VERSION' "Versión: las apps la toman de VERSION al compilar"
+for f in apps/titan-acerca/src/acerca.cpp apps/titan-settings/src/SettingsBackend.cpp apps/titan-shell/qml/BootSplash.qml apps/titan-ligero/src/avisos.cpp; do no_contiene "$f" '"1\.[0-9]+ ·|[^_]version = QStringLiteral\("1\.' "Versión: sin número escrito a mano en $f"; done
+contiene iso/titan/airootfs/usr/share/libalpm/hooks/90-inti-identidad.hook 'usr/lib/os-release' "Identidad: Inti OS vuelve tras una actualización de Arch"
+contiene iso/titan/profiledef.sh 'usr/lib/titan/inti-identidad' "Identidad: inti-identidad llega ejecutable a la ISO"
 contiene apps/titan-shell/src/IconosTema.h 'oscuro/' "Iconos: versión oscura con el tema oscuro"
 contiene apps/titan-settings/qml/VentanasView.qml 'Ventanas/sugerirAcople' "Acople: se puede apagar en Ajustes > Ventanas"
 contiene apps/titan-common/TitanRecientes.h 'recently-used.xbel' "Amanecer: recientes compartidos por titan-shell y titan-ligero"

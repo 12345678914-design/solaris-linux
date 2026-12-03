@@ -1,4 +1,4 @@
-# Inti OS 1.8 — Guía de compilación y puesta en marcha
+# Inti OS 2.0 — Guía de compilación y puesta en marcha
 
 Este repositorio contiene el código fuente de **Inti OS**, una distribución
 derivada de Arch Linux con escritorio **Labwc** y aplicaciones gráficas propias
@@ -107,7 +107,7 @@ El script realiza automáticamente estas tareas:
 5. Genera la ISO final en:
 
    ```text
-   out/inti-os-1.8-x86_64.iso
+   out/inti-os-2.0-x86_64.iso
    ```
 
 ### Si no existe el paquete del kernel
@@ -139,7 +139,7 @@ release), puedes arrancarla directamente con:
 ```bash
 qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m 4096 \
   -machine q35 -device virtio-vga \
-  -cdrom "inti-os-1.8-x86_64.iso"
+  -cdrom "inti-os-2.0-x86_64.iso"
 ```
 
 > `-enable-kvm` requiere `/dev/kvm` y permisos sobre él. Si no está disponible,

@@ -1,3 +1,4 @@
+#include "IntiVersion.h"
 #include "avisos.h"
 
 #include "capa.h"
@@ -127,8 +128,8 @@ QStringList Avisos::GetCapabilities()
 
 QString Avisos::GetServerInformation(QString &vendor, QString &version, QString &spec_version)
 {
-    vendor = QStringLiteral("Inti OS");
-    version = QStringLiteral("1.8");
+    vendor = inti::nombre();
+    version = inti::version();
     spec_version = QStringLiteral("1.2");
     return QStringLiteral("titan-ligero");
 }

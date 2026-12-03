@@ -27,3 +27,5 @@ RESOURCES += resources.qrc
 
 INCLUDEPATH += ../titan-common
 LIBS += -lLayerShellQtInterface
+
+include(../titan-common/inti-version.pri)
