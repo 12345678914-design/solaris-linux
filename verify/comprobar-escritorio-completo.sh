@@ -308,6 +308,7 @@ contiene kernel/linux-titanlinux/config.x86_64 '^CONFIG_SECURITY_APPARMOR=y' "el
 contiene "${RAIZ}/root/customize_airootfs.sh" 'apparmor.service systemd-oomd.service' "servicios apparmor y systemd-oomd activados"
 contiene "${RAIZ}/etc/systemd/system/user@.service.d/10-titan-oomd.conf" 'ManagedOOMMemoryPressure=kill' "systemd-oomd vigila la sesión del usuario"
 no_contiene iso/titan/grub/grub.cfg 'Titan Linux' "menú de arranque con el nombre Inti OS (GRUB)"
+contiene apps/titan-cli/src/main.rs 'os_name.contains\("Inti OS"\)' "titan doctor acepta el nombre Inti OS (si no, la ISO no se construye)"
 no_contiene iso/titan/syslinux/syslinux-linux.cfg 'Titan Linux' "menú de arranque con el nombre Inti OS (syslinux)"
 
 # ------------------------------------------------------------------ tienda: Discover
