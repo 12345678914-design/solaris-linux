@@ -50,6 +50,14 @@ firmar=()
 if [[ -n "${INTI_CLAVE:-}" ]]; then
   firmar=(--sign --key "${INTI_CLAVE}")
   verde "Firmando con la clave ${INTI_CLAVE}"
+  # Desbloquear la clave ANTES de construir: makepkg firma al final y, si la
+  # ventana de la contraseña caduca con la primera firma (pasó con inti-apps
+  # en la 2.0.126), da por fallida toda la tanda. Con una firma de prueba la
+  # contraseña se pide una sola vez, al principio, y gpg-agent la recuerda.
+  verde "Escribe la contraseña de la clave en la ventana que se abre"
+  if ! printf 'inti\n' | gpg --local-user "${INTI_CLAVE}" --sign --output /dev/null 2>/dev/null; then
+    error "No se pudo desbloquear la clave ${INTI_CLAVE} (¿contraseña cancelada o equivocada?). Vuelve a intentarlo."
+  fi
 else
   aviso "Sin INTI_CLAVE: paquetes SIN firmar (solo para probar en local)"
 fi
