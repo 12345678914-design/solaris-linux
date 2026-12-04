@@ -7,6 +7,7 @@ GenericName=Suite Ofimática
 GenericName[es]=Suite Ofimática
 Comment=Editor de documentos de texto, hojas de cálculo y presentaciones
 Comment[es]=Editor de documentos de texto, hojas de cálculo y presentaciones
+TryExec=/opt/onlyoffice/DesktopEditors.AppImage
 Exec=onlyoffice-desktopeditors %U
 Icon=/usr/share/titan/icons/notes.png
 Terminal=false

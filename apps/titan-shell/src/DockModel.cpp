@@ -167,6 +167,12 @@ void DockModel::initDefaultPinnedApps()
     m_pinnedApps.clear();
 
     auto addPinned = [this](const QString &appId, const QString &name, const QString &icon, const QString &exec) {
+        // Firefox y ONLYOFFICE ya no van en la ISO: si no se marcaron al
+        // instalar, no se fijan (un icono que no abre nada confunde).
+        if (exec == QStringLiteral("firefox") && QStandardPaths::findExecutable(exec).isEmpty())
+            return;
+        if (exec == QStringLiteral("onlyoffice-desktopeditors") && !QFile::exists(QStringLiteral("/opt/onlyoffice/DesktopEditors.AppImage")))
+            return;
         QVariantMap app;
         app[QStringLiteral("appId")] = appId;
         app[QStringLiteral("name")] = name;

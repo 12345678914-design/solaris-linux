@@ -53,7 +53,7 @@ PaginaAjustes {
         nota: "Para escribir en chino (pinyin), japonés (Mozc), coreano (Hangul) y otros idiomas. Con el método activado, Ctrl + Espacio cambia de idioma."
         Fila {
             titulo: "Usar métodos de entrada"
-            detalle: "Fcitx 5"
+            detalle: sistema.ocupado === "componente" ? "Instalando Fcitx 5 y las letras…" : (sistema.metodosEntrada || sistema.instalado("fcitx5") ? "Fcitx 5" : "Fcitx 5 (se descarga al activarlo, unos 440 MB)")
             Interruptor {
                 activo: sistema.metodosEntrada
                 onAlternado: function(v) { sistema.setMetodosEntrada(v) }

@@ -24,6 +24,7 @@
 #include <QProcess>
 #include <QRegularExpression>
 #include <QScreen>
+#include <QStandardPaths>
 #include <QTimer>
 #include <QWindow>
 
@@ -126,6 +127,12 @@ void Dock::cargarFijadas()
         {"titan-settings", "Ajustes", "qrc:/icons/system.png", "titan-settings"},
     };
     for (const auto &b : base) {
+        // Firefox y ONLYOFFICE ya no van en la ISO: solo si están instalados
+        const QString ex = QString::fromUtf8(b.exec);
+        if (ex == QStringLiteral("firefox") && QStandardPaths::findExecutable(ex).isEmpty())
+            continue;
+        if (ex == QStringLiteral("onlyoffice-desktopeditors") && !QFile::exists(QStringLiteral("/opt/onlyoffice/DesktopEditors.AppImage")))
+            continue;
         Elemento e;
         e.appId = QString::fromUtf8(b.id);
         e.nombre = QString::fromUtf8(b.nombre);

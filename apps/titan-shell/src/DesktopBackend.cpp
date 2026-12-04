@@ -179,9 +179,9 @@ void DesktopBackend::ensureSampleDesktop()
         }
     }
 
-    // 2. Acceso directo a Firefox en el Escritorio
+    // 2. Acceso directo a Firefox en el Escritorio (si se instaló: ya no va en la ISO)
     QString ffShortcut = m_desktopPath + QStringLiteral("/firefox.desktop");
-    if (!QFile::exists(ffShortcut)) {
+    if (!QFile::exists(ffShortcut) && !QStandardPaths::findExecutable(QStringLiteral("firefox")).isEmpty()) {
         QFile f(ffShortcut);
         if (f.open(QIODevice::WriteOnly | QIODevice::Text)) {
             f.write(

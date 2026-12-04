@@ -257,11 +257,8 @@ udisks2
 # incompleto; el sistema se actualiza con pacman desde Ajustes. El envoltorio
 # /usr/local/bin/plasma-discover le da el tema claro/oscuro de Inti OS.
 discover
-gnome-calculator
-gnome-calendar
-gnome-clocks
-totem
-celluloid
+# Calculadora, calendario, reloj y vídeo: las apps propias de Inti (titan-calc,
+# titan-calendar, titan-clock, titan-video); las de GNOME ya no van en la ISO.
 flatpak
 archlinux-appstream-data
 qqc2-desktop-style
@@ -274,13 +271,10 @@ intel-media-driver
 libva-intel-driver
 
 # --- Aplicaciones incluidas en la ISO ---
-firefox
-# Firefox en español (como Ubuntu: sin esto sale en inglés)
-firefox-i18n-es-es
-firefox-i18n-es-mx
-# Correo (como Ubuntu: Thunderbird; la tecla Correo y los enlaces mailto: lo abren)
-thunderbird
-thunderbird-i18n-es-es
+# ISO ligera (2.0): aquí solo van las apps propias de Inti, las utilidades del
+# sistema y TODOS los controladores. Navegador, ofimática, educación, correo,
+# vídeo y escritura asiática NO van en la ISO: el asistente de instalación los
+# marca y los descarga (la lista está en /usr/local/bin/titan-componente).
 # Camara web (como Fedora: Snapshot) y escritorio remoto (VNC; Ajustes > Compartir)
 snapshot
 wayvnc
@@ -359,7 +353,6 @@ noto-fonts
 # Métricas de Calibri y Cambria: los .docx de clase no se descolocan (Ubuntu/Fedora las traen)
 ttf-carlito
 ttf-caladea
-noto-fonts-cjk
 # Carpetas Documentos, Descargas, Imagenes... en el idioma del sistema
 xdg-user-dirs
 # VPN y modems moviles
@@ -379,14 +372,8 @@ plymouth
 orca
 speech-dispatcher
 espeak-ng
-# Metodos de entrada (chino, japones, coreano...): se activan en Ajustes > Teclado
-fcitx5
-fcitx5-qt
-fcitx5-gtk
-fcitx5-configtool
-fcitx5-chinese-addons
-fcitx5-mozc
-fcitx5-hangul
+# Metodos de entrada y letras de chino, japones y coreano: paquete «asiatico»
+# de titan-componente (Ajustes > Teclado lo instala con un boton)
 # Corrector ortografico (Firefox, OnlyOffice, GTK)
 hunspell
 hunspell-es_any
@@ -417,32 +404,10 @@ wf-recorder
 # AppArmor (como Ubuntu): el kernel lo trae; se activa con lsm= en el arranque
 apparmor
 
-# Apps para estudiar y dar clase (2026-11). Veyon, Epoptes y Gromit-MPX no
-# estan en los repos (solo AUR); Gromit-MPX se instala desde la App Store.
-# Pizarra y anotaciones
-openboard
-xournalpp
-# Oficina y PDF (ONLYOFFICE va aparte: build-iso.sh descarga su AppImage)
-libreoffice-fresh
-libreoffice-fresh-es
+# Apps para estudiar y dar clase: paquete «educacion» de titan-componente (se
+# descarga al instalar). Aqui solo queda lo pequeno de uso diario:
+# PDF (unir, ordenar y girar paginas)
 pdfarranger
-# Grabar y editar video de clases
-obs-studio
-kdenlive
-# Examenes, notas y libros
-auto-multiple-choice
-joplin-desktop
-obsidian
-anki
-calibre
-# Ciencias y matematicas (KDE Edu), astronomia e infantil
-kalzium
-kstars
-kmplot
-kig
-geogebra
-stellarium
-gcompris-qt
 
 # Impresoras antiguas (las modernas imprimen sin driver, IPP Everywhere):
 # Epson/Canon/Brother con gutenprint y foomatic, HP con hplip (como Ubuntu)

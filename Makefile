@@ -213,9 +213,6 @@ iso:
 	@echo "Reconstruyendo ISO con titan-shell..."
 	sudo ./scripts/build-iso.sh
 
-onlyoffice:
-	@./scripts/integrar-onlyoffice-appimage.sh
-
 clean:
 	@echo "Limpiando builds..."
 	@find $(APPS) -name 'Makefile' -not -path '*/titan-cli/*' -delete

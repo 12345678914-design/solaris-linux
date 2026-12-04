@@ -47,6 +47,14 @@ class InstallerBackend : public QObject
     // Cifrado del disco (LUKS2): la contrasena se pide al encender el equipo
     Q_PROPERTY(bool cifrar READ cifrar WRITE setCifrar NOTIFY cifrarChanged)
     Q_PROPERTY(QVariantMap discoElegido READ discoElegido NOTIFY selectedDiskChanged)
+    // Paso «Aplicaciones»: lo que no va en la ISO y se descarga al instalar
+    // (lista de titan-componente), la conexión y los controladores.
+    Q_PROPERTY(QVariantList appsOpcionales READ appsOpcionales CONSTANT)
+    Q_PROPERTY(QStringList appsElegidas READ appsElegidas NOTIFY appsElegidasChanged)
+    Q_PROPERTY(int appsMb READ appsMb NOTIFY appsElegidasChanged)
+    Q_PROPERTY(int hayInternet READ hayInternet NOTIFY hayInternetChanged)   // -1 mirando, 0 no, 1 sí
+    Q_PROPERTY(bool tieneNvidia READ tieneNvidia CONSTANT)
+    Q_PROPERTY(QString avisoFinal READ avisoFinal NOTIFY avisoFinalChanged)
 
 public:
     explicit InstallerBackend(QObject *parent = nullptr);
@@ -117,7 +125,19 @@ public:
     void setCifrar(bool cifrar);
     QVariantMap discoElegido() const;
 
+    QVariantList appsOpcionales() const { return m_appsOpcionales; }
+    QStringList appsElegidas() const { return m_appsElegidas; }
+    int appsMb() const;
+    int hayInternet() const { return m_hayInternet; }
+    bool tieneNvidia() const { return m_tieneNvidia; }
+    QString avisoFinal() const { return m_avisoFinal; }
+    Q_INVOKABLE void alternarApp(const QString &id);
+    Q_INVOKABLE void comprobarInternet();
+
 signals:
+    void appsElegidasChanged();
+    void hayInternetChanged();
+    void avisoFinalChanged();
     void modoDiscoChanged();
     void cifrarChanged();
     void currentStepChanged();
@@ -158,6 +178,12 @@ private:
     QString m_modoDisco{QStringLiteral("borrar")};
     bool m_cifrar{false};
     QString m_claveCifrado;
+    QVariantList m_appsOpcionales;
+    QStringList m_appsElegidas;
+    int m_hayInternet{-1};
+    bool m_tieneNvidia{false};
+    QString m_avisoFinal;
+    void leerAppsOpcionales();
     bool m_modoElegido{false};   // la persona ya ha elegido modo: no se cambia solo
     void modoPorDefecto();
     // Particionado manual

@@ -1,27 +1,137 @@
 #!/bin/sh
-# Inti OS - instalar un componente que le falta a Ajustes, con un botón
+# Inti OS - instalar un componente o un paquete de aplicaciones con un botón
 # "Instalar" en vez de mandar a la terminal.
 #
-# Por seguridad solo instala los de esta lista (nombre -> paquetes de los
-# repositorios oficiales): aunque otro programa lo llame, no puede pedir
-# que se instale otra cosa.
+# Es la ÚNICA lista de lo que no va dentro de la ISO: en el live solo están
+# las apps propias de Inti y los controladores; el resto (navegador, ofimática,
+# educación...) lo marca el asistente de instalación y se descarga al instalar.
+# Después también se puede añadir desde Bienvenida o Ajustes.
 #
-#   titan-componente instalar wayvnc     (root; Ajustes, con pkexec)
+# Por seguridad solo instala los de esta lista (nombre -> paquetes de los
+# repositorios oficiales de Arch): aunque otro programa lo llame, no puede
+# pedir que se instale otra cosa.
+#
+#   titan-componente lista                     paquetes de apps (sin root):
+#       id<TAB>nombre<TAB>descripción<TAB>MB<TAB>marcado-de-serie(1/0)
+#   titan-componente instalado NOMBRE          ¿ya está? (sin root; código 0/1)
+#   titan-componente instalar NOMBRE           (root; Ajustes, con pkexec)
+#   titan-componente instalar NOMBRE --raiz /mnt
+#       (root; lo usa el instalador desde el live: instala en el sistema
+#        nuevo con el archivo de Arch del día en que se hizo la ISO, así las
+#        versiones casan con las que ya lleva y no hay actualización parcial)
 set -u
 export LC_ALL=C
+
+OO_URL="https://github.com/ONLYOFFICE/DesktopEditors/releases/latest/download/DesktopEditors-x86_64.AppImage"
+OO_REL=/opt/onlyoffice/DesktopEditors.AppImage
 
 paquetes() {
     case "$1" in
         wayvnc) echo "wayvnc" ;;          # Ajustes > Compartir (escritorio remoto)
         wine) echo "wine wine-mono wine-gecko" ;;   # programas de Windows (titan-exe)
+        # --- Paquetes de apps (asistente de instalación, Bienvenida) ---
+        navegador) echo "firefox firefox-i18n-es-es firefox-i18n-es-mx" ;;
+        onlyoffice) echo "@onlyoffice" ;;  # AppImage oficial: no está en Arch
+        libreoffice) echo "libreoffice-fresh libreoffice-fresh-es" ;;
+        educacion) echo "geogebra stellarium kstars kalzium kmplot kig gcompris-qt auto-multiple-choice anki openboard xournalpp" ;;
+        correo) echo "thunderbird thunderbird-i18n-es-es" ;;
+        estudio) echo "obsidian calibre" ;;
+        video) echo "obs-studio kdenlive" ;;
+        asiatico) echo "noto-fonts-cjk fcitx5 fcitx5-qt fcitx5-gtk fcitx5-configtool fcitx5-chinese-addons fcitx5-mozc fcitx5-hangul" ;;
         *) return 1 ;;
     esac
 }
 
-[ "${1:-}" = instalar ] || { echo "uso: titan-componente instalar NOMBRE" >&2; exit 2; }
-lista=$(paquetes "${2:-}") || { echo "Componente desconocido: ${2:-}" >&2; exit 2; }
+# Orden y textos del asistente. MB = espacio en disco aproximado.
+lista() {
+    printf '%s\t%s\t%s\t%s\t%s\n' \
+        navegador   "Firefox"               "Navegador web"                                        280 1 \
+        onlyoffice  "ONLYOFFICE"            "Documentos, hojas de cálculo y presentaciones (como Office)" 410 1 \
+        educacion   "Educación"             "GeoGebra, GCompris, Stellarium, KStars, Kalzium, Anki, OpenBoard, Xournal++ y más" 2200 1 \
+        libreoffice "LibreOffice"           "Otra suite ofimática, también libre"                   640 0 \
+        correo      "Thunderbird"           "Correo y calendario"                                  350 0 \
+        estudio     "Notas y libros"        "Obsidian para apuntes y Calibre para libros electrónicos" 900 0 \
+        video       "Grabar y editar vídeo" "OBS Studio y Kdenlive"                                550 0 \
+        asiatico    "Chino, japonés y coreano" "Letras y escritura en esos idiomas"                440 0
+}
+
+instalado() {
+    raiz=${2:-}
+    lista_p=$(paquetes "$1") || return 2
+    if [ "$lista_p" = "@onlyoffice" ]; then
+        [ -s "$raiz$OO_REL" ]
+        return
+    fi
+    # shellcheck disable=SC2086
+    if [ -n "$raiz" ]; then
+        arch-chroot "$raiz" pacman -Q $lista_p >/dev/null 2>&1
+    else
+        pacman -Q $lista_p >/dev/null 2>&1
+    fi
+}
+
+# AppImage de tipo 2: ELF con "AI" 0x02 en el byte 8
+es_appimage() {
+    [ -s "$1" ] &&
+        [ "$(head -c 4 "$1" | od -An -tx1 | tr -d ' \n')" = "7f454c46" ] &&
+        [ "$(dd if="$1" bs=1 skip=8 count=3 2>/dev/null | od -An -tx1 | tr -d ' \n')" = "414902" ]
+}
+
+instalar_onlyoffice() { # instalar_onlyoffice RAIZ
+    destino="$1$OO_REL"
+    mkdir -p "$(dirname "$destino")"
+    if curl -fsL --retry 3 --connect-timeout 20 -o "$destino.parte" "$OO_URL" && es_appimage "$destino.parte"; then
+        chmod 0755 "$destino.parte"
+        mv -f "$destino.parte" "$destino"
+    else
+        rm -f "$destino.parte"
+        echo "No se pudo descargar ONLYOFFICE. ¿Hay conexión a Internet?" >&2
+        return 5
+    fi
+}
+
+# Instalar en el sistema nuevo (/mnt) desde el live, con el archivo de Arch del
+# día de la ISO (y, si aún no existe, el siguiente).
+instalar_en_raiz() { # instalar_en_raiz RAIZ paquetes...
+    raiz=$1; shift
+    fecha=$(cat /usr/lib/inti/fecha-paquetes 2>/dev/null)
+    [ -n "$fecha" ] || fecha=$(date -u +%Y/%m/%d)
+    siguiente=$(date -u -d "$(echo "$fecha" | tr / -) +1 day" +%Y/%m/%d 2>/dev/null || echo "$fecha")
+    for f in "$fecha" "$siguiente"; do
+        conf="$raiz/tmp/pacman-inti.conf"
+        sed "s|^Include *= */etc/pacman.d/.*|Server = https://archive.archlinux.org/repos/$f/\$repo/os/\$arch|" \
+            "$raiz/etc/pacman.conf" > "$conf"
+        # shellcheck disable=SC2086
+        if arch-chroot "$raiz" pacman --config /tmp/pacman-inti.conf -Sy --needed --noconfirm "$@" >/dev/null 2>&1; then
+            rm -f "$conf"
+            return 0
+        fi
+    done
+    rm -f "$conf"
+    echo "No se pudo instalar. ¿Hay conexión a Internet?" >&2
+    return 5
+}
+
+case "${1:-}" in
+    lista) lista; exit 0 ;;
+    instalado) instalado "${2:-}"; exit $? ;;
+    instalar) ;;
+    *) echo "uso: titan-componente lista | instalado NOMBRE | instalar NOMBRE [--raiz DIR]" >&2; exit 2 ;;
+esac
+
+nombre=${2:-}
+lista_p=$(paquetes "$nombre") || { echo "Componente desconocido: $nombre" >&2; exit 2; }
+raiz=""
+if [ "${3:-}" = "--raiz" ]; then
+    raiz=${4:-}
+    case "$raiz" in
+        /mnt|/mnt/*) ;;
+        *) echo "Raíz no permitida: $raiz" >&2; exit 2 ;;
+    esac
+    [ -f "$raiz/etc/pacman.conf" ] || { echo "No hay un sistema en $raiz" >&2; exit 2; }
+fi
 [ "$(id -u)" -eq 0 ] || { echo "Hace falta ser administrador" >&2; exit 1; }
-if [ -d /run/archiso ]; then
+if [ -z "$raiz" ] && [ -d /run/archiso ]; then
     echo "En la sesión en vivo no se instalan programas: instala Inti OS primero." >&2
     exit 3
 fi
@@ -29,8 +139,18 @@ if pgrep -x pacman >/dev/null 2>&1; then
     echo "Ya se está instalando algo. Espera a que termine y vuelve a intentarlo." >&2
     exit 4
 fi
+
+if [ "$lista_p" = "@onlyoffice" ]; then
+    instalar_onlyoffice "$raiz"
+    exit $?
+fi
+if [ -n "$raiz" ]; then
+    # shellcheck disable=SC2086
+    instalar_en_raiz "$raiz" $lista_p
+    exit $?
+fi
 # shellcheck disable=SC2086
-pacman -S --needed --noconfirm $lista >/dev/null 2>&1 || {
+pacman -S --needed --noconfirm $lista_p >/dev/null 2>&1 || {
     echo "No se pudo instalar. ¿Hay conexión a Internet?" >&2
     exit 5
 }

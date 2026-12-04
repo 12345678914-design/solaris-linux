@@ -44,20 +44,16 @@ paquetes=(polkit-qt6 gnome-keyring libsecret xdg-desktop-portal-wlr xdg-desktop-
           sane sane-airscan simple-scan avahi nss-mdns ntfs-3g exfatprogs gvfs gvfs-mtp
           gvfs-smb gnome-disk-utility smartmontools power-profiles-daemon upower ufw
           snapper snap-pac grub-btrfs inotify-tools btrfs-assistant timeshift noto-fonts
-          noto-fonts-cjk xdg-user-dirs networkmanager-openvpn networkmanager-openconnect
+          xdg-user-dirs networkmanager-openvpn networkmanager-openconnect
           wireguard-tools modemmanager usb_modeswitch gst-libav gst-plugins-ugly sbctl
-          plymouth orca speech-dispatcher espeak-ng fcitx5 fcitx5-qt fcitx5-gtk
-          fcitx5-configtool fcitx5-chinese-addons fcitx5-mozc fcitx5-hangul hunspell
+          plymouth orca speech-dispatcher espeak-ng hunspell
           hunspell-es_any hunspell-en_us fprintd bolt pacman-contrib cryptsetup os-prober
           efibootmgr parted wlsunset sound-theme-freedesktop wlr-randr brightnessctl
           nvidia-open-dkms dkms linux-headers gnome-text-editor zip 7zip unrar file-roller
           gparted xorg-xhost wf-recorder wtype apparmor
-          openboard xournalpp libreoffice-fresh libreoffice-fresh-es pdfarranger obs-studio
-          kdenlive auto-multiple-choice joplin-desktop obsidian anki calibre kalzium kstars
-          kmplot kig geogebra stellarium gcompris-qt gutenprint foomatic-db
+          pdfarranger gutenprint foomatic-db
           foomatic-db-engine foomatic-db-ppds hplip switcheroo-control qemu-guest-agent
-          firefox-i18n-es-es firefox-i18n-es-mx ttf-carlito ttf-caladea
-          thunderbird thunderbird-i18n-es-es snapshot wayvnc)
+          ttf-carlito ttf-caladea snapshot wayvnc)
 faltan=()
 for p in "${paquetes[@]}"; do
     grep -qxF "$p" iso/titan/packages.x86_64 || faltan+=("$p")
@@ -364,21 +360,54 @@ contiene "$SH/qml/DynamicIsland.qml" 'barra.suena && barra.visible' "isla: las b
 contiene "$SH/qml/Shell.qml" 'function ajustar' "isla: la ventana no cambia de tamaño en cada fotograma"
 contiene "$SH/src/ShellBackend.cpp" 'm_islandQueue = m_islandActive' "isla: contador real «+N»"
 
-# ------------------------------------------------------------------ ofimática
-echo -e "${AZUL}--- Ofimática: ONLYOFFICE (AppImage, no está en los repos de Arch)${SC}"
-contiene scripts/build-iso.sh 'DesktopEditors-x86_64.AppImage' "build-iso descarga ONLYOFFICE si falta"
-contiene scripts/build-iso.sh 'es_appimage "\$\{OO\}.parte"' "comprueba que lo descargado es un AppImage"
-contiene iso/titan/profiledef.sh '/opt/onlyoffice/DesktopEditors.AppImage"\]="0:0:755"' "el AppImage es ejecutable en la ISO"
+# ------------------------------------------------------------------ ISO ligera
+echo -e "${AZUL}--- ISO ligera (2.0): apps de terceros se descargan al instalar${SC}"
+COMP="${BIN}/titan-componente"
+fuera=(firefox firefox-i18n-es-es thunderbird libreoffice-fresh geogebra gcompris-qt stellarium
+       kstars kalzium xournalpp openboard anki obsidian calibre obs-studio kdenlive
+       noto-fonts-cjk fcitx5 gnome-calculator gnome-calendar gnome-clocks totem celluloid joplin-desktop)
+dentro=()
+for p in "${fuera[@]}"; do grep -qxF "$p" iso/titan/packages.x86_64 && dentro+=("$p"); done
+if ((${#dentro[@]} == 0)); then ok "packages.x86_64 ya no lleva apps de terceros"
+else fallo "siguen en la ISO: ${dentro[*]}"; fi
+sinlista=()
+for p in "${fuera[@]}"; do
+    case "$p" in gnome-*|totem|celluloid|joplin-desktop) continue ;; esac
+    grep -qE "\) echo \"[^\"]*\b${p}\b" "$COMP" || sinlista+=("$p")
+done
+if ((${#sinlista[@]} == 0)); then ok "titan-componente sabe instalar todas las que salieron"
+else fallo "titan-componente no las lista: ${sinlista[*]}"; fi
+for id in navegador onlyoffice educacion libreoffice correo estudio video asiatico; do
+    if sh "$COMP" lista | cut -f1 | grep -qxF "$id"; then ok "asistente: paquete «$id»"
+    else fallo "asistente: falta el paquete «$id» en 'titan-componente lista'"; fi
+done
+if sh "$COMP" lista | awk -F'\t' 'NF!=5{e=1} END{exit e}'; then ok "titan-componente lista: 5 columnas"
+else fallo "titan-componente lista: no son 5 columnas"; fi
+if sh "$COMP" instalar navegador --raiz /etc >/dev/null 2>&1; then fallo "titan-componente acepta una raíz fuera de /mnt"
+else ok "titan-componente solo instala en /mnt (raíz permitida)"; fi
+contiene "$COMP" 'archive.archlinux.org/repos/\$f' "descarga del archivo de Arch del día de la ISO (sin actualización parcial)"
+contiene iso/titan/airootfs/root/customize_airootfs.sh '/usr/lib/inti/fecha-paquetes' "la ISO apunta el día de sus paquetes"
+contiene "$COMP" 'es_appimage "\$destino.parte"' "ONLYOFFICE: comprueba que lo descargado es un AppImage"
+contiene scripts/build-iso.sh 'build/apartado' "build-iso aparta el AppImage de ONLYOFFICE (no entra en la ISO)"
+no_contiene iso/titan/profiledef.sh '/opt/onlyoffice/DesktopEditors.AppImage' "profiledef sin el AppImage"
+contiene iso/titan/profiledef.sh "fragments,dedupe" "erofs: fragments y dedupe"
+contiene iso/titan/profiledef.sh "-C 262144" "erofs: bloques de 256 KiB"
+contiene iso/titan/airootfs/usr/share/applications/onlyoffice-desktopeditors.desktop '^TryExec=/opt/onlyoffice/DesktopEditors.AppImage' "ONLYOFFICE no sale en el menú si no está"
+INST=apps/titan-installer
+contiene $INST/qml/InstallerWindow.qml '"Aplicaciones",' "instalador: paso «Aplicaciones»"
+contiene $INST/qml/InstallerWindow.qml 'installerBackend.alternarApp' "instalador: se marcan y desmarcan"
+contiene $INST/src/InstallerBackend.cpp 'QStringLiteral\("--raiz"\), QStringLiteral\("/mnt"\)' "instalador: descarga en el sistema nuevo"
+contiene $INST/src/InstallerBackend.cpp 'hayGraficaNvidia' "instalador: controladores NVIDIA según el equipo"
+contiene $INST/src/InstallerBackend.cpp 'emit aviso' "instalador: avisa de lo que no se pudo descargar"
+contiene $INST/src/InstallerBackend.cpp 'setCurrentStep\(7\)' "instalador: Finalizado es el paso 7"
+contiene $SH/src/DockModel.cpp 'exec == QStringLiteral\("firefox"\) && QStandardPaths::findExecutable' "Dock: Firefox solo si está instalado"
+contiene apps/titan-ligero/src/dock.cpp 'ex == QStringLiteral\("firefox"\)' "Dock ligero: Firefox solo si está instalado"
+contiene apps/titan-settings/qml/PredeterminadasView.qml 'sistema.paquetesApps\(\)' "Ajustes: añadir aplicaciones después"
+contiene apps/titan-settings/src/Sistema.cpp 'QStringLiteral\("asiatico"\)' "Ajustes > Teclado instala Fcitx 5 al activarlo"
 if git ls-files --error-unmatch "${BIN}/onlyoffice-desktopeditors" >/dev/null 2>&1; then
     ok "lanzador de ONLYOFFICE en git"
 else
     fallo "el lanzador de ONLYOFFICE no está en git"
-fi
-OO="${RAIZ}/opt/onlyoffice/DesktopEditors.AppImage"
-if [[ -s "$OO" ]]; then
-    ok "AppImage de ONLYOFFICE presente ($(du -h "$OO" | cut -f1))"
-else
-    aviso "AppImage de ONLYOFFICE ausente: build-iso lo descargará"
 fi
 
 # ------------------------------------------------------------------ binarios ISA

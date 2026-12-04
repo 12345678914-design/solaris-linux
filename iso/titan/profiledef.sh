@@ -25,7 +25,10 @@ pacman_conf="pacman.conf"
 # EROFS: solo lectura y muy compacto; el initramfs de archiso lo monta y lo
 # superpone con overlayfs, asi que el sistema vivo sigue siendo escribible.
 airootfs_image_type="erofs"
-airootfs_image_tool_options=('-zlzma,109' -E 'ztailpacking')
+# -C 256 KiB: bloques comprimidos más grandes (comprime mejor sin hacer lento
+# el live en equipos modestos); fragments y dedupe juntan las colas de los
+# ficheros pequeños y los datos repetidos. Unos cientos de MB menos de ISO.
+airootfs_image_tool_options=('-zlzma,109' -C 262144 -E 'ztailpacking,fragments,dedupe')
 bootstrap_tarball_compression=(xz -9e)
 # archiso copia el airootfs del perfil con 'cp -af --no-preserve=ownership,mode'
 # ANTES de instalar los paquetes, y luego aplica solo los modos de esta tabla.
@@ -67,7 +70,6 @@ file_permissions=(
   ["/usr/local/bin/titan-terminal"]="0:0:755"
   ["/usr/local/bin/titan-settings"]="0:0:755"
   ["/usr/local/bin/onlyoffice-desktopeditors"]="0:0:755"
-  ["/opt/onlyoffice/DesktopEditors.AppImage"]="0:0:755"
   ["/etc/skel/.config/labwc/autostart"]="0:0:755"
   ["/usr/local/bin/prime-run"]="0:0:755"
   ["/usr/local/bin/instalar"]="0:0:755"

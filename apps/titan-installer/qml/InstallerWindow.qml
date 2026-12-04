@@ -542,6 +542,7 @@ TitanWindow {
         "Ubicación y teclado",
         "Disco de destino",
         "Cuenta de usuario",
+        "Aplicaciones",
         "Resumen",
         "Instalación",
         "Finalizado"
@@ -1626,7 +1627,102 @@ TitanWindow {
             }
 
             // -------------------------------------------------------------
-            // PASO 4: RESUMEN
+            // PASO 4: APLICACIONES (lo que no va en la ISO: se descarga)
+            // -------------------------------------------------------------
+            Pagina {
+                id: paginaApps
+                readonly property bool activa: installerBackend.currentStep === 4
+                onActivaChanged: if (activa && installerBackend.hayInternet !== 1) installerBackend.comprobarInternet()
+
+                Encabezado {
+                    width: parent.width
+                    titulo: "Aplicaciones"
+                    subtitulo: "Inti OS ya trae sus propias apps (archivos, fotos, música, vídeo, calculadora, calendario, terminal...). Marca lo que quieras añadir: se descarga durante la instalación."
+                }
+
+                Tarjeta {
+                    width: parent.width
+                    height: appsCol.implicitHeight
+                    Column {
+                        id: appsCol
+                        width: parent.width
+                        Repeater {
+                            model: installerBackend.appsOpcionales
+                            delegate: Item {
+                                id: filaApp
+                                required property var modelData
+                                required property int index
+                                readonly property bool marcada: installerBackend.appsElegidas.indexOf(modelData.id) >= 0
+                                width: appsCol.width
+                                height: Math.max(58, textosApp.implicitHeight + 24)
+                                Column {
+                                    id: textosApp
+                                    x: 16
+                                    width: parent.width - 16 - 80
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    spacing: 2
+                                    Text {
+                                        text: filaApp.modelData.nombre
+                                        color: window.txt
+                                        font.pixelSize: window.theme.fontBody
+                                        font.weight: Font.DemiBold
+                                    }
+                                    Text {
+                                        width: parent.width
+                                        text: filaApp.modelData.descripcion + " · "
+                                              + (filaApp.modelData.mb >= 1000 ? (filaApp.modelData.mb / 1000).toFixed(1).replace(".", ",") + " GB"
+                                                                             : filaApp.modelData.mb + " MB")
+                                        color: window.txt2
+                                        font.pixelSize: window.theme.fontCaption
+                                        wrapMode: Text.WordWrap
+                                    }
+                                }
+                                Interruptor {
+                                    anchors.right: parent.right
+                                    anchors.rightMargin: 16
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    checked: filaApp.marcada
+                                    onToggled: installerBackend.alternarApp(filaApp.modelData.id)
+                                }
+                                Rectangle {
+                                    visible: filaApp.index < installerBackend.appsOpcionales.length - 1
+                                    anchors.bottom: parent.bottom
+                                    x: 16
+                                    width: parent.width - 32
+                                    height: 1
+                                    color: window.veil(0.08)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Aviso {
+                    width: parent.width
+                    tono: installerBackend.hayInternet === 0 && installerBackend.appsElegidas.length > 0 ? "aviso" : "info"
+                    texto: installerBackend.appsElegidas.length === 0
+                           ? "No se descargará nada. Podrás añadir aplicaciones cuando quieras desde Ajustes › Aplicaciones predeterminadas."
+                           : installerBackend.hayInternet === 0
+                             ? "No hay conexión a Internet. Conéctate desde el icono de red para descargarlas; si no, Inti OS se instala igual y podrás añadirlas después."
+                             : installerBackend.hayInternet === -1
+                               ? "Comprobando la conexión a Internet..."
+                               : "Se descargarán unos " + (installerBackend.appsMb >= 1000 ? (installerBackend.appsMb / 1000).toFixed(1).replace(".", ",") + " GB" : installerBackend.appsMb + " MB") + " de Internet durante la instalación."
+                }
+                Boton {
+                    visible: installerBackend.hayInternet === 0
+                    text: "Volver a comprobar"
+                    onClicked: installerBackend.comprobarInternet()
+                }
+                Ayuda {
+                    width: parent.width
+                    text: installerBackend.tieneNvidia
+                          ? "Controladores: se ha detectado una tarjeta NVIDIA y se instalarán sus controladores."
+                          : "Controladores: este equipo no tiene tarjeta NVIDIA, así que sus controladores no se instalarán (más espacio libre)."
+                }
+            }
+
+            // -------------------------------------------------------------
+            // PASO 5: RESUMEN
             // -------------------------------------------------------------
             Pagina {
                 Encabezado {
@@ -1705,6 +1801,34 @@ TitanWindow {
                     }
                 }
 
+                Text {
+                    text: "Aplicaciones"
+                    color: window.txt2
+                    font.pixelSize: window.theme.fontCaption
+                    font.weight: Font.DemiBold
+                    font.capitalization: Font.AllUppercase
+                }
+                Tarjeta {
+                    width: parent.width
+                    height: appsResCol.implicitHeight
+                    Column {
+                        id: appsResCol
+                        width: parent.width
+                        Dato {
+                            width: parent.width
+                            etiqueta: "Se descargan"
+                            valor: {
+                                var n = []
+                                var l = installerBackend.appsOpcionales
+                                for (var i = 0; i < l.length; i++)
+                                    if (installerBackend.appsElegidas.indexOf(l[i].id) >= 0) n.push(l[i].nombre)
+                                return n.length ? n.join(", ") : "Ninguna"
+                            }
+                            ultima: true
+                        }
+                    }
+                }
+
                 Aviso {
                     width: parent.width
                     tono: installerBackend.modoDisco === "junto" ? "info" : "peligro"
@@ -1717,7 +1841,7 @@ TitanWindow {
             }
 
             // -------------------------------------------------------------
-            // PASO 5: INSTALANDO (PROGRESO)
+            // PASO 6: INSTALANDO (PROGRESO)
             // -------------------------------------------------------------
             Item {
                 Column {
@@ -1813,14 +1937,14 @@ TitanWindow {
                         Boton {
                             text: "Volver al resumen"
                             highlighted: true
-                            onClicked: installerBackend.currentStep = 4
+                            onClicked: installerBackend.currentStep = 5
                         }
                     }
                 }
             }
 
             // -------------------------------------------------------------
-            // PASO 6: COMPLETADO
+            // PASO 7: COMPLETADO
             // -------------------------------------------------------------
             Item {
                 Column {
@@ -1863,6 +1987,12 @@ TitanWindow {
                         width: parent.width
                     }
 
+                    Aviso {
+                        visible: installerBackend.avisoFinal !== ""
+                        width: parent.width
+                        texto: installerBackend.avisoFinal
+                    }
+
                     Row {
                         spacing: 12
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -1887,13 +2017,13 @@ TitanWindow {
         Rectangle {
             Layout.fillWidth: true
             Layout.preferredHeight: 1
-            visible: installerBackend.currentStep < 5
+            visible: installerBackend.currentStep < 6
             color: window.veil(0.08)
         }
 
         RowLayout {
             Layout.fillWidth: true
-            visible: installerBackend.currentStep < 5
+            visible: installerBackend.currentStep < 6
             spacing: 10
 
             Boton {
@@ -1910,7 +2040,7 @@ TitanWindow {
             }
 
             Boton {
-                text: installerBackend.currentStep === 4 ? "Instalar ahora" : "Siguiente"
+                text: installerBackend.currentStep === 5 ? "Instalar ahora" : "Siguiente"
                 highlighted: true
                 enabled: {
                     if (installerBackend.currentStep === 0) return installerBackend.reqRamOk && installerBackend.reqDiskOk
@@ -1922,7 +2052,7 @@ TitanWindow {
                     return true
                 }
                 onClicked: {
-                    if (installerBackend.currentStep === 4) {
+                    if (installerBackend.currentStep === 5) {
                         installerBackend.setClaveCifrado(installerBackend.cifrar ? claveCifradoField.text : "")
                         installerBackend.startInstallation(
                             window.selectedFs,

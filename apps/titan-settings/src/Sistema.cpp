@@ -457,6 +457,31 @@ void Sistema::instalarComponente(const QString &nombre)
               });
 }
 
+QVariantList Sistema::paquetesApps() const
+{
+    QVariantList r;
+    QProcess p;
+    p.start(kBin + QStringLiteral("titan-componente"), {QStringLiteral("lista")});
+    if (!p.waitForFinished(5000))
+        return r;
+    for (const QString &l : QString::fromUtf8(p.readAllStandardOutput()).split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+        const QStringList c = l.split(QLatin1Char('\t'));
+        if (c.size() < 5)
+            continue;
+        QProcess q;
+        q.start(kBin + QStringLiteral("titan-componente"), {QStringLiteral("instalado"), c[0]});
+        q.waitForFinished(5000);
+        QVariantMap m;
+        m[QStringLiteral("id")] = c[0];
+        m[QStringLiteral("nombre")] = c[1];
+        m[QStringLiteral("descripcion")] = c[2];
+        m[QStringLiteral("mb")] = c[3].toInt();
+        m[QStringLiteral("instalado")] = q.exitStatus() == QProcess::NormalExit && q.exitCode() == 0;
+        r.append(m);
+    }
+    return r;
+}
+
 void Sistema::prepararArranqueSeguro()
 {
     comoAdmin(QStringLiteral("arranque-seguro"), {kBin + QStringLiteral("titan-arranque-seguro"), QStringLiteral("preparar")},
@@ -840,6 +865,18 @@ void Sistema::setRaton(const QString &clave, const QVariant &valor)
 
 void Sistema::setMetodosEntrada(bool activo)
 {
+    // Fcitx 5 y las letras de chino, japonés y coreano ya no van en la ISO: se
+    // instalan aquí la primera vez (paquete «asiatico» de titan-componente).
+    if (activo && !instalado(QStringLiteral("fcitx5"))) {
+        comoAdmin(QStringLiteral("componente"), {kBin + QStringLiteral("titan-componente"), QStringLiteral("instalar"), QStringLiteral("asiatico")},
+                  [this](int c, const QString &, const QString &e) {
+                      if (c == 0)
+                          setMetodosEntrada(true);
+                      else
+                          avisar(e.trimmed().isEmpty() ? QStringLiteral("No se pudo instalar.") : e.trimmed());
+                  });
+        return;
+    }
     escribirConf(QStringLiteral("entrada.conf"), QStringLiteral("ACTIVO"), activo ? QStringLiteral("1") : QStringLiteral("0"));
     m_entrada = activo;
     if (activo) {

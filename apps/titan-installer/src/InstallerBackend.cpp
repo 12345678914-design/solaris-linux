@@ -98,6 +98,23 @@ QString nodoParticion(const QString &disco, int numero)
     const bool conP = disco.contains(QRegularExpression(QStringLiteral("[0-9]$")));
     return disco + (conP ? QStringLiteral("p") : QString()) + QString::number(numero);
 }
+// ¿Hay una tarjeta gráfica NVIDIA? (PCI: fabricante 0x10de, clase 0x03 = pantalla)
+bool hayGraficaNvidia()
+{
+    const QDir pci(QStringLiteral("/sys/bus/pci/devices"));
+    for (const QString &d : pci.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+        auto leer = [&](const char *f) {
+            QFile a(pci.filePath(d) + QLatin1Char('/') + QLatin1String(f));
+            return a.open(QIODevice::ReadOnly) ? QString::fromLatin1(a.readAll()).trimmed() : QString();
+        };
+        if (leer("vendor") == QStringLiteral("0x10de") && leer("class").startsWith(QStringLiteral("0x03")))
+            return true;
+    }
+    return false;
+}
+
+// TITAN_COMPONENTE: solo para probarlo fuera del live
+const QString kComponente = qEnvironmentVariable("TITAN_COMPONENTE", QStringLiteral("/usr/local/bin/titan-componente"));
 } // namespace
 
 class InstallWorker : public QObject
@@ -119,9 +136,13 @@ public:
     QString modoDisco{QStringLiteral("borrar")};   // borrar | junto | manual
     bool cifrar{false};
     QString claveCifrado;
+    QStringList apps;          // ids de titan-componente marcados en «Aplicaciones»
+    QStringList nombresApps;   // sus nombres, para los mensajes
+    bool tieneNvidia{false};
 
 signals:
     void progress(int percent, const QString &message);
+    void aviso(const QString &texto);
     void finished(bool success, const QString &error);
 
 public slots:
@@ -558,6 +579,65 @@ public slots:
             if (fstabFile.open(QIODevice::WriteOnly | QIODevice::Append | QIODevice::Text)) {
                 fstabFile.write(fstabData);
                 fstabFile.close();
+            }
+        }
+
+        // Aplicaciones marcadas en el asistente. La ISO solo lleva las apps de
+        // Inti y los controladores: el resto se descarga ahora (titan-componente,
+        // con el archivo de Arch del día de la ISO, así casan las versiones).
+        // Un fallo aquí no para la instalación: se avisa al terminar y se
+        // pueden añadir luego desde Bienvenida o la App Store.
+        if (!apps.isEmpty()) {
+            QStringList fallidas;
+            QProcess red;
+            red.start(QStringLiteral("curl"), {QStringLiteral("-sfI"), QStringLiteral("--max-time"), QStringLiteral("10"),
+                                               QStringLiteral("https://archive.archlinux.org/")});
+            const bool conRed = red.waitForFinished(15000) && red.exitStatus() == QProcess::NormalExit && red.exitCode() == 0;
+            for (int i = 0; i < apps.size(); ++i) {
+                const QString nombre = nombresApps.value(i, apps[i]);
+                if (!conRed) {
+                    fallidas << nombre;
+                    continue;
+                }
+                emit progress(76 + i * 4 / apps.size(),
+                              QStringLiteral("Descargando %1 (%2 de %3)...").arg(nombre).arg(i + 1).arg(apps.size()));
+                QProcess p;
+                p.start(kComponente, {QStringLiteral("instalar"), apps[i], QStringLiteral("--raiz"), QStringLiteral("/mnt")});
+                if (!p.waitForStarted(15000) || !p.waitForFinished(-1)
+                    || p.exitStatus() != QProcess::NormalExit || p.exitCode() != 0)
+                    fallidas << nombre;
+            }
+            if (!fallidas.isEmpty())
+                emit aviso((conRed ? QStringLiteral("No se pudieron descargar: %1.")
+                                   : QStringLiteral("Sin conexión a Internet no se descargaron: %1."))
+                               .arg(fallidas.join(QStringLiteral(", ")))
+                           + QStringLiteral(" Puedes añadirlas cuando quieras desde Ajustes › Aplicaciones predeterminadas."));
+        }
+        // Los accesos del escritorio de las apps que no se han instalado sobran
+        if (!QFile::exists(QStringLiteral("/mnt/usr/bin/firefox")))
+            QFile::remove(QStringLiteral("/mnt/etc/skel/Escritorio/firefox.desktop"));
+        if (!QFile::exists(QStringLiteral("/mnt/opt/onlyoffice/DesktopEditors.AppImage")))
+            QFile::remove(QStringLiteral("/mnt/etc/skel/Escritorio/onlyoffice-desktopeditors.desktop"));
+
+        // Controladores según el equipo: la ISO lleva los de NVIDIA para todos;
+        // si este no tiene una tarjeta NVIDIA, se quitan (y el compilador de
+        // módulos que solo ellos usan): más de 2 GB menos en el disco.
+        if (!tieneNvidia) {
+            emit progress(80, QStringLiteral("Quitando controladores que este equipo no necesita..."));
+            const QStringList nvidia{QStringLiteral("nvidia-open-dkms"), QStringLiteral("nvidia-utils"),
+                                     QStringLiteral("nvidia-settings"), QStringLiteral("nvidia-prime"),
+                                     QStringLiteral("libva-nvidia-driver"), QStringLiteral("opencl-nvidia")};
+            QProcess q;
+            q.start(QStringLiteral("arch-chroot"), QStringList{QStringLiteral("/mnt"), QStringLiteral("pacman"), QStringLiteral("-Qq")} + nvidia);
+            q.waitForFinished(60000);
+            const QStringList presentes = QString::fromUtf8(q.readAllStandardOutput()).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+            if (!presentes.isEmpty()) {
+                // Si algo más los necesita, pacman no quita nada: se quedan y ya
+                runCmd(QStringLiteral("arch-chroot"), QStringList{QStringLiteral("/mnt"), QStringLiteral("pacman"), QStringLiteral("-Rns"),
+                                                                  QStringLiteral("--noconfirm")} + presentes);
+                runCmd(QStringLiteral("arch-chroot"), {QStringLiteral("/mnt"), QStringLiteral("pacman"), QStringLiteral("-Rns"),
+                                                       QStringLiteral("--noconfirm"), QStringLiteral("dkms"), QStringLiteral("linux-headers")});
+                lastError.clear();
             }
         }
 
@@ -1379,6 +1459,8 @@ InstallerBackend::InstallerBackend(QObject *parent)
 {
     checkSystemRequirements();
     refreshDisks();
+    m_tieneNvidia = hayGraficaNvidia();
+    leerAppsOpcionales();
     // Otro disco elegido: en modo manual se lee su tabla.
     connect(this, &InstallerBackend::selectedDiskChanged, this, [this]() {
         if (m_manualPartitioning)
@@ -1733,7 +1815,7 @@ void InstallerBackend::startInstallation(const QString &fsType,
     emit progressMessageChanged();
     emit errorMessageChanged();
 
-    setCurrentStep(5); // Paso de instalación
+    setCurrentStep(6); // Paso de instalación
 
     if (m_workerThread) {
         m_workerThread->quit();
@@ -1759,14 +1841,88 @@ void InstallerBackend::startInstallation(const QString &fsType,
     m_worker->cifrar = m_cifrar && !m_manualPartitioning;
     m_worker->claveCifrado = m_claveCifrado;
     m_claveCifrado.clear();   // la copia del worker es la unica
+    m_worker->tieneNvidia = m_tieneNvidia;
+    // En el orden de la lista (el de la pantalla), no en el de los clics
+    for (const QVariant &v : m_appsOpcionales) {
+        const QVariantMap a = v.toMap();
+        if (m_appsElegidas.contains(a.value(QStringLiteral("id")).toString())) {
+            m_worker->apps << a.value(QStringLiteral("id")).toString();
+            m_worker->nombresApps << a.value(QStringLiteral("nombre")).toString();
+        }
+    }
+    m_avisoFinal.clear();
+    emit avisoFinalChanged();
 
     m_worker->moveToThread(m_workerThread);
 
     connect(m_workerThread, &QThread::started, m_worker, &InstallWorker::doInstall);
     connect(m_worker, &InstallWorker::progress, this, &InstallerBackend::onWorkerProgress);
     connect(m_worker, &InstallWorker::finished, this, &InstallerBackend::onWorkerFinished);
+    connect(m_worker, &InstallWorker::aviso, this, [this](const QString &texto) {
+        m_avisoFinal = texto;
+        emit avisoFinalChanged();
+    });
 
     m_workerThread->start();
+}
+
+// La lista sale de titan-componente (la única lista de lo que no va en la ISO)
+void InstallerBackend::leerAppsOpcionales()
+{
+    QProcess p;
+    p.start(kComponente, {QStringLiteral("lista")});
+    if (!p.waitForFinished(5000))
+        return;
+    const QStringList lineas = QString::fromUtf8(p.readAllStandardOutput()).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
+    for (const QString &l : lineas) {
+        const QStringList c = l.split(QLatin1Char('\t'));
+        if (c.size() < 5)
+            continue;
+        QVariantMap app;
+        app[QStringLiteral("id")] = c[0];
+        app[QStringLiteral("nombre")] = c[1];
+        app[QStringLiteral("descripcion")] = c[2];
+        app[QStringLiteral("mb")] = c[3].toInt();
+        m_appsOpcionales.append(app);
+        if (c[4] == QStringLiteral("1"))
+            m_appsElegidas.append(c[0]);
+    }
+}
+
+int InstallerBackend::appsMb() const
+{
+    int total = 0;
+    for (const QVariant &v : m_appsOpcionales) {
+        const QVariantMap a = v.toMap();
+        if (m_appsElegidas.contains(a.value(QStringLiteral("id")).toString()))
+            total += a.value(QStringLiteral("mb")).toInt();
+    }
+    return total;
+}
+
+void InstallerBackend::alternarApp(const QString &id)
+{
+    if (m_appsElegidas.contains(id))
+        m_appsElegidas.removeAll(id);
+    else
+        m_appsElegidas.append(id);
+    emit appsElegidasChanged();
+}
+
+void InstallerBackend::comprobarInternet()
+{
+    if (m_hayInternet != -1) {
+        m_hayInternet = -1;
+        emit hayInternetChanged();
+    }
+    auto *p = new QProcess(this);
+    connect(p, &QProcess::finished, this, [this, p](int codigo, QProcess::ExitStatus estado) {
+        m_hayInternet = (estado == QProcess::NormalExit && codigo == 0) ? 1 : 0;
+        emit hayInternetChanged();
+        p->deleteLater();
+    });
+    p->start(QStringLiteral("curl"), {QStringLiteral("-sfI"), QStringLiteral("--max-time"), QStringLiteral("8"),
+                                      QStringLiteral("https://archive.archlinux.org/")});
 }
 
 void InstallerBackend::onWorkerProgress(int percent, const QString &msg)
@@ -1788,7 +1944,7 @@ void InstallerBackend::onWorkerFinished(bool success, const QString &error)
     emit errorMessageChanged();
 
     if (success) {
-        setCurrentStep(6); // Paso Completado
+        setCurrentStep(7); // Paso Completado
     }
 }
 

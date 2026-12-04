@@ -45,6 +45,9 @@ ln -sf ../usr/lib/os-release /etc/os-release
 # que la ISO registra sin copiar ficheros): el hook 90-inti-identidad las usa
 bash /usr/lib/titan/inti-identidad "${TITAN_VERSION}" "${TITAN_CODENAME}" installed \
   /usr/lib/inti/os-release /usr/lib/inti/titan-release
+# Día de los paquetes de la ISO: el instalador descarga las apps marcadas del
+# archivo de Arch de ese día (titan-componente), así casan con lo que ya hay.
+date -u +%Y/%m/%d > /usr/lib/inti/fecha-paquetes
 
 printf 'titan\n' >/etc/hostname
 
@@ -125,6 +128,10 @@ install -d -m 0755 -o titan -g titan \
   /home/titan/Pictures \
   /home/titan/Videos \
   /home/titan/Escritorio
+# Firefox y ONLYOFFICE no van en la ISO (se marcan al instalar): sin sus
+# accesos en el escritorio del live. En /etc/skel siguen: el instalador los
+# quita del sistema nuevo si no se descargan.
+rm -f /home/titan/Escritorio/firefox.desktop /home/titan/Escritorio/onlyoffice-desktopeditors.desktop
 chown -R titan:titan /home/titan
 
 # fastfetch: que 'fastfetch' a secas ya salga con el logo y las claves en

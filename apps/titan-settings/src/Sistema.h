@@ -118,6 +118,9 @@ public:
     Q_INVOKABLE void abrirPuertoRemoto();
     // Instala un componente de la lista de titan-componente (botón "Instalar")
     Q_INVOKABLE void instalarComponente(const QString &nombre);
+    // Paquetes de apps que no van en la ISO (navegador, ofimática, educación...):
+    // {id, nombre, descripcion, mb, instalado}. Se leen al pedirlos.
+    Q_INVOKABLE QVariantList paquetesApps() const;
     bool remotoPuertoCerrado() const { return m_remotoPuertoCerrado; }
     QString escritorioRemoto() const { return m_remoto; }
     QStringList direccionesIp() const { return m_ips; }

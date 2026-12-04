@@ -9,6 +9,25 @@ un equipo con `inti-os 2.0.N` tiene todo lo de esta lista hasta la 2.0.N.
 Los saltos grandes (escritorio nuevo, cambios que se notan mucho) suben
 `INTI_VERSION` (2.0 → 2.1 → 3.0); el resto solo sube N.
 
+## 2.0.129 — 2026-12-04 · ISO ligera
+- La ISO solo lleva las apps propias de Inti, las utilidades del sistema y
+  todos los controladores. Pasa de 13,7 GB a unos 7,4 GB instalados (la ISO,
+  de 7,6 GB a unos 3,5 GB, con compresión mejor: bloques de 256 KiB, fragments
+  y dedupe).
+- Instalador: paso nuevo «Aplicaciones» antes del resumen. Firefox, ONLYOFFICE
+  y Educación vienen marcados; LibreOffice, Thunderbird, Notas y libros,
+  Grabar y editar vídeo y Chino, japonés y coreano se pueden marcar. Se
+  descargan al instalar, del archivo de Arch del día de la ISO (así las
+  versiones casan). Sin Internet, Inti OS se instala igual y avisa al final.
+- Controladores según el equipo: si no hay tarjeta NVIDIA, el instalador
+  quita sus controladores del sistema nuevo (más de 2 GB libres).
+- Ajustes › Aplicaciones predeterminadas: «Añadir aplicaciones» instala
+  después lo que no se marcó. Ajustes › Teclado descarga Fcitx 5 y las letras
+  asiáticas al activar los métodos de entrada.
+- Calculadora, calendario, reloj y vídeo de GNOME salen de la ISO: ya están
+  las apps propias de Inti. El Dock y el escritorio solo ponen Firefox y
+  ONLYOFFICE si están instalados.
+
 ## 2.0.128 — 2026-12-04
 - Este archivo de novedades: cada cambio queda apuntado con su versión.
 
