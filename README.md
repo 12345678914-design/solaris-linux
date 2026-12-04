@@ -306,3 +306,13 @@ Estos directorios son artefactos de build y no forman parte del código fuente.
 Inti OS es un proyecto derivado de Arch Linux. Los nombres internos
 `titan-*` y `linux-titanlinux` se mantienen para no romper paquetes, rutas y
 aplicaciones existentes.
+
+## Licencia
+
+El código propio de Inti OS (entorno titan-shell, aplicaciones `titan-*`,
+instalador, herramientas, comando `titan` y scripts de construcción) se
+distribuye bajo la **GNU General Public License v3.0 o posterior**
+(GPL-3.0-or-later). El texto completo está en [LICENSE](LICENSE).
+
+Los componentes de terceros que incluye el sistema (núcleo Linux, Qt, Wayfire,
+paquetes de Arch Linux, etc.) conservan sus propias licencias.
