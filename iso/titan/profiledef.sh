@@ -26,9 +26,10 @@ pacman_conf="pacman.conf"
 # superpone con overlayfs, asi que el sistema vivo sigue siendo escribible.
 airootfs_image_type="erofs"
 # -C 256 KiB: bloques comprimidos más grandes (comprime mejor sin hacer lento
-# el live en equipos modestos); fragments y dedupe juntan las colas de los
-# ficheros pequeños y los datos repetidos. Unos cientos de MB menos de ISO.
-airootfs_image_tool_options=('-zlzma,109' -C 262144 -E 'ztailpacking,fragments,dedupe')
+# el live en equipos modestos); fragments junta las colas de los ficheros
+# pequeños. Unos cientos de MB menos de ISO. Sin dedupe: obliga a mkfs.erofs a
+# comprimir con un solo hilo (más de 3 h) y no ahorra casi nada.
+airootfs_image_tool_options=('-zlzma,109' -C 262144 -E 'ztailpacking,fragments')
 bootstrap_tarball_compression=(xz -9e)
 # archiso copia el airootfs del perfil con 'cp -af --no-preserve=ownership,mode'
 # ANTES de instalar los paquetes, y luego aplica solo los modos de esta tabla.

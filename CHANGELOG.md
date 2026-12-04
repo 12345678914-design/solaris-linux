@@ -9,6 +9,11 @@ un equipo con `inti-os 2.0.N` tiene todo lo de esta lista hasta la 2.0.N.
 Los saltos grandes (escritorio nuevo, cambios que se notan mucho) suben
 `INTI_VERSION` (2.0 → 2.1 → 3.0); el resto solo sube N.
 
+## 2.0.131 — 2026-12-04
+- La ISO se construye unas 3 veces más rápido: la compresión vuelve a usar
+  todos los núcleos (la opción «dedupe» la dejaba en uno solo, más de 3 horas,
+  y no reducía el tamaño).
+
 ## 2.0.130 — 2026-12-04
 - La ISO vuelve a construirse: `titan doctor` aún esperaba el nombre
   «Titan Linux» y fallaba con «Inti OS 2.0». La terminal (`titan`) ya se

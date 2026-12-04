@@ -391,7 +391,7 @@ contiene iso/titan/airootfs/root/customize_airootfs.sh '/usr/lib/inti/fecha-paqu
 contiene "$COMP" 'es_appimage "\$destino.parte"' "ONLYOFFICE: comprueba que lo descargado es un AppImage"
 contiene scripts/build-iso.sh 'build/apartado' "build-iso aparta el AppImage de ONLYOFFICE (no entra en la ISO)"
 no_contiene iso/titan/profiledef.sh '/opt/onlyoffice/DesktopEditors.AppImage' "profiledef sin el AppImage"
-contiene iso/titan/profiledef.sh "fragments,dedupe" "erofs: fragments y dedupe"
+contiene iso/titan/profiledef.sh "ztailpacking,fragments'" "erofs: fragments (sin dedupe, que comprime con un solo hilo)"
 contiene iso/titan/profiledef.sh "-C 262144" "erofs: bloques de 256 KiB"
 contiene iso/titan/airootfs/usr/share/applications/onlyoffice-desktopeditors.desktop '^TryExec=/opt/onlyoffice/DesktopEditors.AppImage' "ONLYOFFICE no sale en el menú si no está"
 INST=apps/titan-installer
