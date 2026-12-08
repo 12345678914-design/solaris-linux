@@ -9,6 +9,16 @@ un equipo con `inti-os 2.0.N` tiene todo lo de esta lista hasta la 2.0.N.
 Los saltos grandes (escritorio nuevo, cambios que se notan mucho) suben
 `INTI_VERSION` (2.0 → 2.1 → 3.0); el resto solo sube N.
 
+## 2.0.135 — 2026-12-07
+- Instalador: ya no falla en «Desplegando kernel» con «No se ha encontrado
+  ningún kernel» al instalar desde una memoria USB. Con RAM de sobra, el
+  sistema en vivo se copia a la memoria y suelta el USB; el instalador buscaba
+  el kernel en el USB. Ahora lo toma del propio sistema
+  (`/usr/lib/modules/<versión>/vmlinuz`), que siempre está.
+- Instalador: la memoria USB de arranque (también con Ventoy) ya no aparece
+  en la lista de discos donde instalar aunque el sistema se haya copiado a la
+  memoria, y se expulsa al reiniciar.
+
 ## 2.0.134 — 2026-12-07
 - Explorador de archivos: las etiquetas de colores ya funcionan. Clic derecho
   › Etiqueta para marcar uno o varios elementos (Rojo, Naranja, Amarillo,

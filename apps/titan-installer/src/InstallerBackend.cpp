@@ -506,9 +506,28 @@ public slots:
         emit progress(65, QStringLiteral("Desplegando kernel en el sistema..."));
         QDir().mkpath(QStringLiteral("/mnt/boot"));
 
-        // En Archiso, los kernels se almacenan fuera de la imagen airootfs
-        // en el medio de arranque live (titan/boot/x86_64). Los copiamos a /boot.
+        // mkarchiso vacía /boot del sistema en vivo, pero cada paquete de kernel
+        // deja su copia en /usr/lib/modules/<versión>/vmlinuz con su nombre en
+        // «pkgbase» (así lo hace también el hook de mkinitcpio). Es la fuente
+        // buena: siempre está y coincide con los módulos copiados.
+        // El medio de arranque (/run/archiso/bootmnt) queda solo de reserva:
+        // desde un USB con RAM de sobra, archiso copia el sistema a la memoria
+        // (copytoram) y DESMONTA el USB, así que ahí no hay nada que leer.
         // NOTA: NO copiamos initramfs* del live porque contienen los hooks de CD en vivo (archiso).
+        {
+            QDir modulos(QStringLiteral("/mnt/usr/lib/modules"));
+            for (const QString &ver : modulos.entryList(QDir::Dirs | QDir::NoDotAndDotDot)) {
+                const QString dir = modulos.absoluteFilePath(ver);
+                QFile fb(dir + QStringLiteral("/pkgbase"));
+                if (!QFile::exists(dir + QStringLiteral("/vmlinuz")) || !fb.open(QIODevice::ReadOnly))
+                    continue;
+                const QString base = QString::fromUtf8(fb.readAll()).trimmed();
+                if (base.isEmpty() || base.contains(QLatin1Char('/')))
+                    continue;
+                runCmd(QStringLiteral("install"), {QStringLiteral("-Dm644"), dir + QStringLiteral("/vmlinuz"),
+                                                   QStringLiteral("/mnt/boot/vmlinuz-") + base});
+            }
+        }
         QStringList kernelSearchDirs = {
             QStringLiteral("/run/archiso/bootmnt/titan/boot/x86_64"),
             QStringLiteral("/run/archiso/bootmnt/solaris/boot/x86_64"),
@@ -518,6 +537,8 @@ public slots:
         };
         for (const QString &kDir : kernelSearchDirs) {
             QDir kd(kDir);
+            if (!QDir(QStringLiteral("/mnt/boot")).entryList({QStringLiteral("vmlinuz*")}, QDir::Files).isEmpty())
+                break; // ya están los de /usr/lib/modules
             if (kd.exists()) {
                 const auto kFiles = kd.entryList({QStringLiteral("vmlinuz*")}, QDir::Files);
                 for (const QString &kFile : kFiles) {
@@ -1514,23 +1535,55 @@ void InstallerBackend::checkSystemRequirements()
 }
 
 // El disco del que ha arrancado el live (el USB o el DVD). No puede salir en la
-// lista: si se elige, se borra el sistema que esta corriendo a mitad de la
-// instalacion. Devuelve "" si el live no esta montado desde un disco (copytoram).
+// lista: si se elige, se borra la memoria USB (con Ventoy, todas sus ISO) o el
+// sistema que está corriendo a mitad de la instalación.
+// 1) Si el medio sigue montado, su dispositivo.
+// 2) Si no (copytoram: archiso copió el sistema a la RAM y soltó el USB), por el
+//    UUID de la ISO que el GRUB pasa en archisosearchuuid= (o archisodevice=).
+// Con Ventoy el dispositivo es /dev/mapper/ventoy: lsblk -s sube hasta el disco.
 static QString liveBootDisk()
 {
+    QString dev;
     QProcess pFind;
     pFind.start(QStringLiteral("findmnt"), {QStringLiteral("-no"), QStringLiteral("SOURCE"), QStringLiteral("/run/archiso/bootmnt")});
-    if (!pFind.waitForFinished(3000))
-        return QString();
-    const QString dev = QString::fromUtf8(pFind.readAllStandardOutput()).trimmed();
+    if (pFind.waitForFinished(3000))
+        dev = QString::fromUtf8(pFind.readAllStandardOutput()).trimmed();
+    if (dev.isEmpty()) {
+        QFile f(QStringLiteral("/proc/cmdline"));
+        if (f.open(QIODevice::ReadOnly)) {
+            for (const QString &arg : QString::fromUtf8(f.readAll()).split(QLatin1Char(' '), Qt::SkipEmptyParts)) {
+                QString enlace;
+                if (arg.startsWith(QLatin1String("archisosearchuuid=")))
+                    enlace = QStringLiteral("/dev/disk/by-uuid/") + arg.section(QLatin1Char('='), 1);
+                else if (arg.startsWith(QLatin1String("archisodevice=UUID=")))
+                    enlace = QStringLiteral("/dev/disk/by-uuid/") + arg.section(QLatin1Char('='), 2);
+                else if (arg.startsWith(QLatin1String("archisodevice=LABEL=")))
+                    enlace = QStringLiteral("/dev/disk/by-label/") + arg.section(QLatin1Char('='), 2);
+                else if (arg.startsWith(QLatin1String("archisodevice=/dev/")))
+                    enlace = arg.section(QLatin1Char('='), 1);
+                else if (arg.startsWith(QLatin1String("archisolabel=")))
+                    enlace = QStringLiteral("/dev/disk/by-label/") + arg.section(QLatin1Char('='), 1);
+                const QString real = enlace.isEmpty() ? QString() : QFileInfo(enlace).canonicalFilePath();
+                if (!real.isEmpty()) { dev = real; break; }
+            }
+        }
+    }
     if (dev.isEmpty())
         return QString();
+    // El disco físico: en el árbol inverso (-s) la fila de tipo «disk»
     QProcess pDisk;
-    pDisk.start(QStringLiteral("lsblk"), {QStringLiteral("-npo"), QStringLiteral("PKNAME"), dev});
+    pDisk.start(QStringLiteral("lsblk"), {QStringLiteral("-nspo"), QStringLiteral("NAME,TYPE"), dev});
     if (!pDisk.waitForFinished(3000))
         return dev;
-    const QString parent = QString::fromUtf8(pDisk.readAllStandardOutput()).trimmed().section(QLatin1Char('\n'), 0, 0);
-    return parent.isEmpty() ? dev : parent;
+    QString disco;
+    for (const QString &l : QString::fromUtf8(pDisk.readAllStandardOutput()).split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+        const QStringList c = l.simplified().split(QLatin1Char(' '));
+        if (c.size() == 2 && c.at(1) == QLatin1String("disk")) {
+            disco = c.at(0);
+            disco.remove(QRegularExpression(QStringLiteral("^[^/]*")));  // quita «└─»
+        }
+    }
+    return disco.isEmpty() ? dev : disco;
 }
 
 void InstallerBackend::refreshDisks()
@@ -1951,20 +2004,10 @@ void InstallerBackend::onWorkerFinished(bool success, const QString &error)
 void InstallerBackend::rebootSystem()
 {
     // Expulsar el medio USB live de arranque para que no vuelva a cargar la ISO
-    QProcess pFind;
-    pFind.start(QStringLiteral("findmnt"), {QStringLiteral("-no"), QStringLiteral("SOURCE"), QStringLiteral("/run/archiso/bootmnt")});
-    if (pFind.waitForFinished(1000)) {
-        QString dev = QString::fromUtf8(pFind.readAllStandardOutput()).trimmed();
-        if (!dev.isEmpty()) {
-            QProcess pDisk;
-            pDisk.start(QStringLiteral("lsblk"), {QStringLiteral("-no"), QStringLiteral("PKNAME"), dev});
-            if (pDisk.waitForFinished(1000)) {
-                QString pk = QString::fromUtf8(pDisk.readAllStandardOutput()).trimmed();
-                QString targetDev = pk.isEmpty() ? dev : (QStringLiteral("/dev/") + pk);
-                QProcess::execute(QStringLiteral("eject"), {targetDev});
-                QProcess::execute(QStringLiteral("udisksctl"), {QStringLiteral("power-off"), QStringLiteral("-b"), targetDev});
-            }
-        }
+    const QString targetDev = liveBootDisk();
+    if (targetDev.startsWith(QLatin1String("/dev/")) && !targetDev.startsWith(QLatin1String("/dev/dm-"))) {
+        QProcess::execute(QStringLiteral("eject"), {targetDev});
+        QProcess::execute(QStringLiteral("udisksctl"), {QStringLiteral("power-off"), QStringLiteral("-b"), targetDev});
     }
     QProcess::startDetached(QStringLiteral("systemctl"), {QStringLiteral("reboot")});
 }
