@@ -1,0 +1,9 @@
+#!/bin/bash
+# FALSO para el banco: no toca el Bluetooth real.
+echo "bluetoothctl $*" >> "${XDG_RUNTIME_DIR:-/tmp}/falsos.log"
+case "$1" in
+  show) printf 'Controller 00:00:00:00:00:00 (public)\n\tPowered: no\n';;
+  devices|paired-devices) ;;
+  *) echo "ok";;
+esac
+exit 0

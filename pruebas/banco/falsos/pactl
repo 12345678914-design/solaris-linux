@@ -1,0 +1,10 @@
+#!/bin/sh
+# FALSO para el banco: no toca el sonido del equipo real
+echo "pactl $*" >> "${XDG_RUNTIME_DIR:-/tmp}/falsos.log"
+case "$*" in
+  "get-default-sink") echo alsa_output.analog ;;
+  "get-default-source") echo alsa_input.analog ;;
+  "-f json list sinks") echo '[{"index":1,"name":"alsa_output.analog","description":"Altavoces integrados","mute":false,"volume":{"front-left":{"value_percent":"70%"},"front-right":{"value_percent":"70%"}}}]' ;;
+  "-f json list sources") echo '[{"index":2,"name":"alsa_input.analog","description":"Micrófono integrado","mute":false,"monitor_of_sink":"n/a","volume":{"mono":{"value_percent":"80%"}}}]' ;;
+  "-f json list sink-inputs") echo '[{"index":41,"mute":false,"volume":{"front-left":{"value_percent":"100%"},"front-right":{"value_percent":"100%"}},"properties":{"application.name":"Firefox","media.name":"Vídeo de YouTube","application.icon_name":"firefox"}},{"index":42,"mute":true,"volume":{"front-left":{"value_percent":"45%"},"front-right":{"value_percent":"45%"}},"properties":{"application.name":"Spotify","media.name":"Canción","application.icon_name":"spotify"}},{"index":43,"mute":false,"volume":{"mono":{"value_percent":"100%"}},"properties":{"application.name":"titan-shell","media.role":"event"}}]' ;;
+esac

@@ -9,6 +9,12 @@ un equipo con `inti-os 2.0.N` tiene todo lo de esta lista hasta la 2.0.N.
 Los saltos grandes (escritorio nuevo, cambios que se notan mucho) suben
 `INTI_VERSION` (2.0 → 2.1 → 3.0); el resto solo sube N.
 
+## 2.0.132 — 2026-12-07
+- Para quien desarrolla Inti: banco de pruebas aislado en `pruebas/banco/`.
+  Abre las apps en un escritorio sin pantalla, las maneja con un ratón y un
+  teclado simulados y guarda capturas, sin tocar la sesión, los archivos ni
+  el hardware del equipo (`pruebas/banco/banco ayuda`, `make banco`).
+
 ## 2.0.131 — 2026-12-04
 - La ISO se construye unas 3 veces más rápido: la compresión vuelve a usar
   todos los núcleos (la opción «dedupe» la dejaba en uno solo, más de 3 horas,

@@ -1,0 +1,20 @@
+#!/bin/sh
+# Falso wlr-randr: portátil 1366x768 que solo anuncia su resolución nativa.
+# El modo en uso se guarda en $XDG_RUNTIME_DIR/randr-modo.
+echo "wlr-randr $*" >> "$XDG_RUNTIME_DIR/falsos.log"
+est="$XDG_RUNTIME_DIR/randr-modo"
+if [ "$1" = "--json" ]; then
+    m=$(cat "$est" 2>/dev/null || echo nativo)
+    cur=false; [ "$m" = nativo ] && cur=true
+    cat <<J
+[{"name":"eDP-1","description":"Panel portátil","make":"BOE","model":"0x0731","enabled":true,
+  "physical_size":{"width":344,"height":194},"position":{"x":0,"y":0},"scale":1.0,"transform":"normal",
+  "modes":[{"width":1366,"height":768,"refresh":60.006,"preferred":true,"current":$cur}]}]
+J
+    exit 0
+fi
+case " $* " in
+  *" --custom-mode "*) echo personalizado > "$est" ;;
+  *" --mode "*) echo nativo > "$est" ;;
+esac
+exit 0

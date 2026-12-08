@@ -1,0 +1,317 @@
+#!/bin/bash
+# Banco de pruebas gráfico aislado de Inti OS.
+#
+# Abre un Wayfire sin pantalla dentro de una "burbuja" (carpeta personal,
+# bus D-Bus y carpeta temporal propios, programas de hardware falsos) y ejecuta
+# ahí una prueba escrita en Python. Nada de lo que pase dentro toca la sesión,
+# los archivos ni el hardware del equipo.
+#
+# Uso rápido:
+#   pruebas/banco/banco preparar              (una vez: descarga Wayfire)
+#   pruebas/banco/banco abrir titan-calc      (abre una app y saca una captura)
+#   pruebas/banco/banco nueva mi-prueba       (crea una prueba desde la plantilla)
+#   pruebas/banco/banco ejecutar mi-prueba    (la ejecuta y guarda los resultados)
+#
+# Ejecuta "banco ayuda" para ver todas las opciones.
+
+set -u
+
+BANCO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+RAIZ="$(cd "${BANCO}/../.." && pwd)"
+TRABAJO="${RAIZ}/build/banco"            # todo lo generado (fuera de git)
+WF="${TRABAJO}/wf"                       # Wayfire y labwc descargados
+APPS_BUILD="${TRABAJO}/apps"             # apps compiladas para el banco
+RESULTADOS="${TRABAJO}/resultados"
+PRUEBAS="${BANCO}/pruebas"
+
+if [[ -t 1 ]]; then V=$'\e[32m'; A=$'\e[33m'; R=$'\e[31m'; N=$'\e[1m'; F=$'\e[0m'; else V=; A=; R=; N=; F=; fi
+info()  { printf '%s\n' "${N}banco:${F} $*"; }
+aviso() { printf '%s\n' "${A}banco: $*${F}" >&2; }
+error() { printf '%s\n' "${R}banco: $*${F}" >&2; exit 1; }
+
+ayuda() {
+  cat <<EOF
+${N}Banco de pruebas aislado de Inti OS${F}
+
+  banco preparar                 Descarga Wayfire/labwc (sin instalar nada) y
+                                 compila los plugins de Inti. Se hace una vez.
+  banco abrir <app> [opciones]   Abre una app de apps/ en la burbuja y saca
+                                 una captura. La forma más rápida de mirar algo.
+  banco nueva <nombre>           Crea pruebas/banco/pruebas/<nombre>.py desde
+                                 la plantilla, lista para editar.
+  banco ejecutar <prueba> [opc.] Ejecuta una prueba (nombre o ruta a un .py).
+  banco todas [opciones]         Ejecuta todas las pruebas de pruebas/ y resume.
+  banco lista                    Lista las pruebas guardadas.
+  banco compilar <app>           Compila una app para el banco (abrir/ejecutar
+                                 ya lo hacen solos cuando hace falta).
+  banco ultimo                   Muestra dónde están los últimos resultados.
+  banco limpiar                  Borra los resultados guardados.
+
+Opciones de abrir/ejecutar/todas:
+  --res 1920x1080     Resolución de la pantalla falsa (por defecto 1366x768).
+  --tiempo 180        Segundos máximos antes de cortar la prueba (por defecto 120).
+  --casa DIR          Usa DIR como carpeta personal (se conserva entre pruebas).
+                      Sin esta opción, cada prueba empieza con una carpeta limpia.
+  --labwc             Usa labwc (sesión sin aceleración), a 1280x720. Solo
+                      capturas: labwc no permite simular el ratón ni el teclado.
+  --bus-sistema       Deja ver el bus D-Bus del sistema (batería, red...).
+                      Por defecto está cortado para que nada pueda cambiar el
+                      equipo real.
+  --idioma C.UTF-8    Idioma de la burbuja (por defecto español si existe).
+
+Resultados: ${RESULTADOS#"${RAIZ}/"}/<fecha>-<prueba>/
+  *.png          capturas         resumen.txt   comprobaciones OK/FALLO
+  prueba.log     salida de la prueba y de las apps
+  falsos.log     órdenes que recibieron los programas falsos
+  compositor.log registro de Wayfire o labwc
+EOF
+}
+
+# ------------------------------------------------------------------ preparar
+preparar() {
+  local falta=()
+  for c in pacman curl bsdtar gpgv grim python3 dbus-run-session qmake6 make; do
+    command -v "$c" >/dev/null || falta+=("$c")
+  done
+  [[ ${#falta[@]} -eq 0 ]] || error "faltan programas en el equipo: ${falta[*]}"
+
+  mkdir -p "${TRABAJO}/paquetes" "${WF}"
+  info "buscando Wayfire, wf-config, wlroots y labwc en los repositorios de pacman..."
+  local urls; urls="$(pacman -Sddp wayfire wf-config wlroots0.20 labwc libsfdo 2>/dev/null)" \
+    || error "pacman -Sp no devolvió paquetes (¿base de datos sin sincronizar?)"
+  local anillo=/etc/pacman.d/gnupg/pubring.kbx
+  for u in ${urls}; do
+    local f="${TRABAJO}/paquetes/$(basename "$u")"
+    if [[ ! -f "$f" ]]; then
+      info "descargando $(basename "$u")"
+      curl -fsSL -o "$f" "$u" || error "no se pudo descargar $u"
+    fi
+    if [[ ! -f "$f.sig" ]]; then
+      curl -fsSL -o "$f.sig" "$u.sig" 2>/dev/null || rm -f "$f.sig"
+    fi
+    if [[ -f "$f.sig" && -r "$anillo" ]]; then
+      gpgv --keyring "$anillo" "$f.sig" "$f" >/dev/null 2>&1 \
+        || { rm -f "$f" "$f.sig"; error "firma INCORRECTA en $(basename "$f"); borrado"; }
+      info "  firma correcta"
+    else
+      aviso "  sin firma para comprobar en $(basename "$f") (paquete de la caché de pacman)"
+    fi
+    bsdtar -xf "$f" -C "${WF}" usr 2>/dev/null || error "no se pudo extraer $(basename "$f")"
+  done
+
+  info "compilando los plugins de Wayfire de Inti (decoración y gestos)..."
+  "${RAIZ}/scripts/build-wayfire-plugins.sh" "${WF}/usr/lib/wayfire" >/dev/null 2>&1 \
+    || aviso "no se compilaron los plugins de Inti; el banco funciona igual sin ellos"
+
+  [[ -x "${WF}/usr/bin/wayfire" ]] || error "Wayfire no quedó en ${WF}"
+  info "${V}listo.${F} Prueba: ${N}pruebas/banco/banco abrir titan-calc${F}"
+}
+
+listo() {
+  [[ -x "${WF}/usr/bin/wayfire" ]] || error "primero prepara el banco: pruebas/banco/banco preparar"
+}
+
+# ------------------------------------------------------------------ compilar
+compilar() {
+  local app="$1" src="${RAIZ}/apps/$1"
+  [[ -d "$src" ]] || error "no existe apps/$app"
+  local pro; pro="$(command ls "$src"/*.pro 2>/dev/null | head -n 1)"
+  [[ -n "$pro" ]] || error "apps/$app no es una app Qt (no tiene .pro)"
+  local dir="${APPS_BUILD}/${app}"
+  mkdir -p "$dir"
+  info "compilando $app..."
+  ( cd "$dir" && { [[ -f Makefile ]] || qmake6 "$pro" >/dev/null; } && make -j"$(nproc)" >"$dir/compilar.log" 2>&1 ) \
+    || error "falló la compilación de $app; mira ${dir#"${RAIZ}/"}/compilar.log"
+  local bin
+  bin="$(find "$dir" -maxdepth 2 -type f -name "$app" -perm -u+x | head -n 1)"
+  [[ -n "$bin" ]] || error "la compilación de $app no dejó el ejecutable $app"
+  [[ "$bin" == "$dir/$app" ]] || ln -sf "$bin" "$dir/$app"
+}
+
+# Compila las apps de apps/ que la prueba abre con abrir("titan-...").
+compilar_las_de() {
+  local app
+  for app in $(grep -oE 'abrir\(\s*["'\''][a-z0-9-]+["'\'']' "$1" | grep -oE '[a-z0-9-]+["'\'']$' | tr -d '"'\'''); do
+    [[ -d "${RAIZ}/apps/${app}" ]] && compilar "$app"
+  done
+}
+
+# ------------------------------------------------------------------ burbuja
+# Ejecuta un .py dentro de la burbuja. Devuelve 0 si la prueba pasó.
+burbuja() {
+  local prueba="$1" nombre="$2"
+  local res="1366x768" tiempo=120 casa="" comp=wayfire bus_sis=0 idioma=""
+  shift 2
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      --res) res="$2"; shift ;;
+      --tiempo) tiempo="$2"; shift ;;
+      --casa) casa="$(readlink -f "$2")"; mkdir -p "$casa"; shift ;;
+      --labwc) comp=labwc ;;
+      --bus-sistema) bus_sis=1 ;;
+      --idioma) idioma="$2"; shift ;;
+      *) error "opción desconocida: $1" ;;
+    esac
+    shift
+  done
+  [[ "$res" =~ ^[0-9]+x[0-9]+$ ]] || error "--res debe ser ANCHOxALTO, p. ej. 1920x1080"
+  [[ "$tiempo" =~ ^[0-9]+$ ]] || error "--tiempo debe ser un número de segundos"
+  if [[ -z "$idioma" ]]; then
+    idioma=C.UTF-8
+    for l in es_PE.utf8 es_ES.utf8 es_MX.utf8; do
+      locale -a 2>/dev/null | grep -qx "$l" && { idioma="${l%.utf8}.UTF-8"; break; }
+    done
+  fi
+  [[ "$comp" == labwc && "$res" != 1366x768 ]] && aviso "labwc sin pantalla siempre usa 1280x720; se ignora --res"
+  [[ "$comp" == labwc ]] && res=1280x720
+  [[ "$comp" == labwc && ! -x "${WF}/usr/bin/labwc" ]] && error "labwc no está en el banco; ejecuta: banco preparar"
+
+  local salida; salida="${RESULTADOS}/$(date +%Y%m%d-%H%M%S)-${nombre}"
+  mkdir -p "$salida"
+  ln -sfn "$salida" "${RESULTADOS}/ultimo"
+
+  # Carpeta temporal de la burbuja (XDG_RUNTIME_DIR, sockets y estado de los
+  # falsos). Ruta corta: los sockets Unix no admiten rutas largas.
+  local tmp; tmp="$(mktemp -d "${TMPDIR:-/tmp}/banco.XXXXXX")"; chmod 700 "$tmp"
+  [[ -n "$casa" ]] || { casa="$tmp/casa"; mkdir -p "$casa"; }
+  mkdir -p "$casa/.config" "$casa/.local/share" "$casa/.cache" "$casa/Documentos" "$casa/Descargas" "$casa/Imágenes"
+
+  cat >"$tmp/correr.sh" <<EOF
+cd '$salida'
+python3 '$prueba' >>'$salida/prueba.log' 2>&1
+echo \$? > '$tmp/codigo'
+touch '$tmp/fin'
+EOF
+
+  local compositor
+  if [[ "$comp" == wayfire ]]; then
+    local plugins="autostart ipc ipc-rules stipc move resize place"
+    [[ -f "${WF}/usr/lib/wayfire/libtitan-decor.so" ]] && plugins+=" titan-decor"
+    cat >"$tmp/wayfire.ini" <<EOF
+[core]
+plugins = $plugins
+[autostart]
+autostart_wf_shell = false
+prueba = bash $tmp/correr.sh
+[output:HEADLESS-1]
+mode = ${res}@60000
+[input]
+xkb_layout = us
+EOF
+    compositor="'${WF}/usr/bin/wayfire' -B '${WF}/usr/lib/wayfire/libdefault-config-backend.so' -c '$tmp/wayfire.ini'"
+  else
+    mkdir -p "$tmp/labwc"
+    printf '<?xml version="1.0"?>\n<labwc_config><core><decoration>server</decoration></core></labwc_config>\n' >"$tmp/labwc/rc.xml"
+    printf 'bash %s/correr.sh &\n' "$tmp" >"$tmp/labwc/autostart"
+    compositor="'${WF}/usr/bin/labwc' -C '$tmp/labwc'"
+  fi
+
+  local sistema="unix:path=$tmp/sin-bus-del-sistema"
+  [[ $bus_sis -eq 1 ]] && sistema="unix:path=/run/dbus/system_bus_socket"
+
+  info "ejecutando ${N}${nombre}${F} en ${comp} ${res} (máx. ${tiempo} s)..."
+  # env -i: la burbuja empieza sin ninguna variable de la sesión real (así no
+  # puede heredar WAYLAND_DISPLAY, XDG_DATA_HOME, DBUS_SESSION_BUS_ADDRESS...).
+  env -i \
+    PATH="${BANCO}/falsos:${BANCO}/lib:${PATH}" BANCO_PATH_REAL="${PATH}" \
+    HOME="$casa" USER="${USER:-banco}" LANG="$idioma" LC_ALL="$idioma" TERM=dumb \
+    XDG_RUNTIME_DIR="$tmp" XDG_CONFIG_HOME="$casa/.config" XDG_DATA_HOME="$casa/.local/share" \
+    XDG_CACHE_HOME="$casa/.cache" XDG_STATE_HOME="$casa/.local/state" \
+    XDG_CURRENT_DESKTOP="Titan" GSETTINGS_BACKEND=memory \
+    DBUS_SYSTEM_BUS_ADDRESS="$sistema" \
+    WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_HEADLESS_OUTPUTS=1 WLR_LIBINPUT_NO_DEVICES=1 \
+    LD_LIBRARY_PATH="${WF}/usr/lib" WAYFIRE_PLUGIN_PATH="${WF}/usr/lib/wayfire" \
+    WAYFIRE_PLUGIN_XML_PATH="${WF}/usr/share/wayfire/metadata" \
+    QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 \
+    PYTHONPATH="${BANCO}/lib" PYTHONDONTWRITEBYTECODE=1 \
+    BANCO_RAIZ="$RAIZ" BANCO_APPS="$APPS_BUILD" BANCO_RESULTADOS="$salida" \
+    BANCO_COMPOSITOR="$comp" BANCO_RES="$res" \
+    dbus-run-session -- bash -c "
+      $compositor >'$salida/compositor.log' 2>&1 & C=\$!
+      i=0
+      while [ ! -e '$tmp/fin' ] && [ \$i -lt $((tiempo * 2)) ] && kill -0 \$C 2>/dev/null; do sleep 0.5; i=\$((i+1)); done
+      kill \$C 2>/dev/null; sleep 0.5" 2>/dev/null
+
+  local codigo=2
+  if [[ -f "$tmp/fin" ]]; then codigo="$(cat "$tmp/codigo" 2>/dev/null || echo 1)"; fi
+  [[ -f "$tmp/falsos.log" ]] && cp "$tmp/falsos.log" "$salida/"
+  fusermount3 -u "$tmp/doc" 2>/dev/null
+  rm -rf "$tmp"
+
+  local rel="${salida#"${RAIZ}/"}"
+  [[ -f "$salida/resumen.txt" ]] && sed 's/^/    /' "$salida/resumen.txt"
+  case "$codigo" in
+    0) info "${V}PASÓ${F}  → $rel" ;;
+    2) printf '%s\n' "${R}banco: SIN TERMINAR${F} (se cortó a los ${tiempo} s o se cerró el compositor) → $rel"
+       tail -n 5 "$salida/prueba.log" 2>/dev/null | sed 's/^/    /' ;;
+    *) printf '%s\n' "${R}banco: FALLÓ${F}  → $rel"
+       grep -vE '^(OK:|FALLO:|foto:|-- )' "$salida/prueba.log" 2>/dev/null | tail -n 8 | sed 's/^/    /' ;;
+  esac
+  [[ "$codigo" == 0 ]]
+}
+
+buscar_prueba() {
+  local p="$1"
+  if [[ -f "$p" ]]; then readlink -f "$p"
+  elif [[ -f "${PRUEBAS}/$p.py" ]]; then printf '%s\n' "${PRUEBAS}/$p.py"
+  elif [[ -f "${PRUEBAS}/$p" ]]; then printf '%s\n' "${PRUEBAS}/$p"
+  else error "no encuentro la prueba «$p» (mira: banco lista)"; fi
+}
+
+# ------------------------------------------------------------------ órdenes
+orden="${1:-ayuda}"; shift || true
+case "$orden" in
+  preparar) preparar ;;
+  compilar)
+    [[ $# -ge 1 ]] || error "uso: banco compilar <app>"
+    compilar "$1"; info "listo: ${APPS_BUILD#"${RAIZ}/"}/$1/$1" ;;
+  abrir)
+    [[ $# -ge 1 ]] || error "uso: banco abrir <app> [opciones]"
+    listo; app="$1"; shift
+    [[ "$app" =~ ^[a-z0-9-]+$ ]] || error "nombre de app no válido: $app"
+    [[ -d "${RAIZ}/apps/$app" ]] && compilar "$app"
+    tmp_py="$(mktemp "${TMPDIR:-/tmp}/banco-abrir.XXXXXX.py")"
+    cat >"$tmp_py" <<EOF
+from banco import *
+app = abrir("$app")
+esperar(2)
+foto("$app")
+comprobar(app.vivo(), "$app sigue abierta tras arrancar")
+EOF
+    burbuja "$tmp_py" "abrir-$app" "$@"; c=$?
+    rm -f "$tmp_py"; exit $c ;;
+  nueva)
+    [[ $# -ge 1 ]] || error "uso: banco nueva <nombre>"
+    [[ "$1" =~ ^[a-z0-9-]+$ ]] || error "usa solo minúsculas, números y guiones: $1"
+    destino="${PRUEBAS}/$1.py"
+    [[ -e "$destino" ]] && error "ya existe ${destino#"${RAIZ}/"}"
+    sed "s/NOMBRE/$1/g" "${BANCO}/plantilla.py" >"$destino"
+    info "creada ${N}${destino#"${RAIZ}/"}${F}"
+    info "edítala y ejecútala con: pruebas/banco/banco ejecutar $1" ;;
+  ejecutar)
+    [[ $# -ge 1 ]] || error "uso: banco ejecutar <prueba> [opciones]"
+    listo; p="$(buscar_prueba "$1")" || exit 1; shift
+    compilar_las_de "$p"
+    burbuja "$p" "$(basename "$p" .py)" "$@" ;;
+  todas)
+    listo; bien=0; mal=0; malas=()
+    for p in "${PRUEBAS}"/*.py; do
+      [[ -e "$p" ]] || continue
+      compilar_las_de "$p"
+      if burbuja "$p" "$(basename "$p" .py)" "$@"; then bien=$((bien+1)); else mal=$((mal+1)); malas+=("$(basename "$p" .py)"); fi
+    done
+    info "resumen: ${V}${bien} pasaron${F}, ${R}${mal} fallaron${F} ${malas[*]:+(${malas[*]})}"
+    [[ $mal -eq 0 ]] ;;
+  lista)
+    for p in "${PRUEBAS}"/*.py; do
+      [[ -e "$p" ]] || continue
+      printf '  %-28s %s\n' "$(basename "$p" .py)" "$(sed -n 's/^"""\(.*\)"""$/\1/p; s/^"""\(.*\)/\1/p' "$p" | head -n 1)"
+    done ;;
+  ultimo)
+    [[ -e "${RESULTADOS}/ultimo" ]] || error "todavía no hay resultados"
+    readlink -f "${RESULTADOS}/ultimo"; command ls "${RESULTADOS}/ultimo/" ;;
+  limpiar)
+    rm -rf "${RESULTADOS}"; info "resultados borrados" ;;
+  ayuda|-h|--help) ayuda ;;
+  *) aviso "orden desconocida: $orden"; ayuda; exit 1 ;;
+esac

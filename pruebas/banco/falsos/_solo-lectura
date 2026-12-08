@@ -1,0 +1,25 @@
+#!/bin/bash
+# Programa falso del banco: deja pasar al programa real solo las órdenes que
+# leen (status, list, show...) y anota y rechaza las que cambiarían el equipo.
+n="$(basename "$0")"
+echo "$n $*" >> "${XDG_RUNTIME_DIR:-/tmp}/falsos.log"
+args=" $* "
+case "$n" in
+  systemctl) leer='status|show|is-active|is-enabled|is-failed|list-units|list-unit-files|list-timers|cat' ;;
+  loginctl)  leer='show-session|show-user|show-seat|list-sessions|list-users|list-seats|session-status|user-status' ;;
+  nmcli)     leer='-t|--terse|-f|--fields|general|device status|device show|device wifi list|connection show|radio( wifi| wwan| all)? *$' ;;
+  pacman)    leer='-Q|-Si|-Ss|-Sl|-Qi|-Ql|-Qs|-Qu|-Qm|-Qe|-Qdt|-Sp' ;;
+  *) leer='^$' ;;
+esac
+# nmcli: cualquier "on/off/up/down/connect/delete/modify" cambia algo.
+if [[ "$n" == nmcli && "$args" =~ \ (on|off|up|down|connect|disconnect|delete|modify|add|reload)\  ]]; then
+  echo "banco: «$n $*» cambiaría el equipo; bloqueado" >&2; exit 1
+fi
+if [[ "$n" == pacman && "$args" =~ \ -S[^ilsp]*\ |\ -R|\ -U|\ -D|\ -Sy|\ -Su|\ --sync ]]; then
+  echo "banco: «$n $*» instalaría o quitaría paquetes; bloqueado" >&2; exit 1
+fi
+if [[ "$args" =~ $leer ]]; then
+  PATH="${BANCO_PATH_REAL:-/usr/bin:/bin}" exec "$n" "$@"
+fi
+echo "banco: «$n $*» está bloqueado dentro del banco de pruebas (no se ejecutó)" >&2
+exit 1

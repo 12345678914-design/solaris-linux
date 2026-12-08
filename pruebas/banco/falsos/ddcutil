@@ -1,0 +1,3 @@
+#!/bin/sh
+# FALSO para el banco
+echo "ddcutil $*" >> "${XDG_RUNTIME_DIR:-/tmp}/falsos.log"

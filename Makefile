@@ -30,7 +30,7 @@ PACMAN_DEPS := \
 	qemu-desktop \
 	edk2-ovmf
 
-.PHONY: all help pacman deps apps repo-inti publicar-inti clave-inti apps/titan-shell apps/titan-finder apps/titan-fotos apps/titan-musica apps/titan-terminal apps/titan-cli apps/titan-desktop apps/titan-panel apps/titan-ligero apps/titan-acerca apps/titan-settings apps/titan-calc apps/titan-monitor apps/titan-bienvenida apps/titan-calendar apps/titan-clock apps/titan-video apps/titan-greeter apps/titan-polkit apps/titan-installer apps/wayfire-titan build run run-software qemu qemu-gl qemu-vmware screenshot iso clean
+.PHONY: all help pacman deps apps repo-inti publicar-inti clave-inti apps/titan-shell apps/titan-finder apps/titan-fotos apps/titan-musica apps/titan-terminal apps/titan-cli apps/titan-desktop apps/titan-panel apps/titan-ligero apps/titan-acerca apps/titan-settings apps/titan-calc apps/titan-monitor apps/titan-bienvenida apps/titan-calendar apps/titan-clock apps/titan-video apps/titan-greeter apps/titan-polkit apps/titan-installer apps/wayfire-titan build run run-software qemu qemu-gl qemu-vmware screenshot iso clean banco banco-preparar
 
 all: apps
 
@@ -50,7 +50,16 @@ help:
 	@echo "  make screenshot   -> Arrancar QEMU y tomar captura de pantalla de prueba"
 	@echo "  make iso          -> Reconstruir ISO completa"
 	@echo "  make clean        -> Limpiar builds"
+	@echo "  make banco-preparar -> Preparar el banco de pruebas aislado (una vez)"
+	@echo "  make banco        -> Ejecutar todas las pruebas del banco aislado"
+	@echo "                       (más opciones: pruebas/banco/banco ayuda)"
 	@echo ""
+
+banco-preparar:
+	@pruebas/banco/banco preparar
+
+banco:
+	@pruebas/banco/banco todas
 
 pacman:
 	@echo "Instalando paquetes de Arch/CachyOS necesarios para compilar Titan Linux..."

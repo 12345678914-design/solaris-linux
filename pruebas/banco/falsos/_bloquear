@@ -1,0 +1,7 @@
+#!/bin/bash
+# Programa falso del banco: anota la orden y la rechaza sin hacer nada.
+# Se enlaza con el nombre de cada programa peligroso (sudo, pkexec, reboot...).
+n="$(basename "$0")"
+echo "$n $*" >> "${XDG_RUNTIME_DIR:-/tmp}/falsos.log"
+echo "banco: «$n» está bloqueado dentro del banco de pruebas (no se ejecutó)" >&2
+exit 1
