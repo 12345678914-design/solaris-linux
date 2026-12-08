@@ -9,6 +9,10 @@ un equipo con `inti-os 2.0.N` tiene todo lo de esta lista hasta la 2.0.N.
 Los saltos grandes (escritorio nuevo, cambios que se notan mucho) suben
 `INTI_VERSION` (2.0 → 2.1 → 3.0); el resto solo sube N.
 
+## 2.0.133 — 2026-12-07
+- Banco de pruebas: los mensajes de las apps quedan en su registro, el Dock
+  ve las ventanas abiertas y el escritorio se abre sin pantalla de bloqueo.
+
 ## 2.0.132 — 2026-12-07
 - Para quien desarrolla Inti: banco de pruebas aislado en `pruebas/banco/`.
   Abre las apps en un escritorio sin pantalla, las maneja con un ratón y un

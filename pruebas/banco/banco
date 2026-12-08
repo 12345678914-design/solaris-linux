@@ -58,6 +58,7 @@ Opciones de abrir/ejecutar/todas:
                       Por defecto está cortado para que nada pueda cambiar el
                       equipo real.
   --idioma C.UTF-8    Idioma de la burbuja (por defecto español si existe).
+  --espera 8          (solo abrir) Segundos antes de la captura (por defecto 2).
 
 Resultados: ${RESULTADOS#"${RAIZ}/"}/<fecha>-<prueba>/
   *.png          capturas         resumen.txt   comprobaciones OK/FALLO
@@ -185,7 +186,7 @@ EOF
 
   local compositor
   if [[ "$comp" == wayfire ]]; then
-    local plugins="autostart ipc ipc-rules stipc move resize place"
+    local plugins="autostart ipc ipc-rules stipc move resize place foreign-toplevel"
     [[ -f "${WF}/usr/lib/wayfire/libtitan-decor.so" ]] && plugins+=" titan-decor"
     cat >"$tmp/wayfire.ini" <<EOF
 [core]
@@ -223,6 +224,7 @@ EOF
     LD_LIBRARY_PATH="${WF}/usr/lib" WAYFIRE_PLUGIN_PATH="${WF}/usr/lib/wayfire" \
     WAYFIRE_PLUGIN_XML_PATH="${WF}/usr/share/wayfire/metadata" \
     QT_QPA_PLATFORM=wayland QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 \
+    QT_FORCE_STDERR_LOGGING=1 TITAN_DESDE_GREETD=1 \
     PYTHONPATH="${BANCO}/lib" PYTHONDONTWRITEBYTECODE=1 \
     BANCO_RAIZ="$RAIZ" BANCO_APPS="$APPS_BUILD" BANCO_RESULTADOS="$salida" \
     BANCO_COMPOSITOR="$comp" BANCO_RES="$res" \
@@ -270,15 +272,20 @@ case "$orden" in
     listo; app="$1"; shift
     [[ "$app" =~ ^[a-z0-9-]+$ ]] || error "nombre de app no válido: $app"
     [[ -d "${RAIZ}/apps/$app" ]] && compilar "$app"
+    espera=2; resto=()
+    while [[ $# -gt 0 ]]; do
+      if [[ "$1" == --espera ]]; then espera="$2"; shift 2; else resto+=("$1"); shift; fi
+    done
+    [[ "$espera" =~ ^[0-9]+$ ]] || error "--espera debe ser un número de segundos"
     tmp_py="$(mktemp "${TMPDIR:-/tmp}/banco-abrir.XXXXXX.py")"
     cat >"$tmp_py" <<EOF
 from banco import *
 app = abrir("$app")
-esperar(2)
+esperar($espera)
 foto("$app")
 comprobar(app.vivo(), "$app sigue abierta tras arrancar")
 EOF
-    burbuja "$tmp_py" "abrir-$app" "$@"; c=$?
+    burbuja "$tmp_py" "abrir-$app" "${resto[@]}"; c=$?
     rm -f "$tmp_py"; exit $c ;;
   nueva)
     [[ $# -ge 1 ]] || error "uso: banco nueva <nombre>"

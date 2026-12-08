@@ -135,6 +135,17 @@ Esto no es teórico: una prueba antigua bajó el brillo real del portátil, otra
 encendió su Bluetooth y otra escribió en la carpeta personal real. Cada
 incidente añadió una de estas paredes.
 
+## Trucos
+
+- **titan-shell** se puede abrir en el banco como cualquier app
+  (`banco abrir titan-shell --espera 8`, para que pase la animación de bienvenida). El banco define `TITAN_DESDE_GREETD=1` para que
+  no muestre la pantalla de bloqueo al arrancar, y carga `foreign-toplevel`
+  para que el Dock vea las ventanas.
+- Los mensajes de Qt (`console.log`, avisos de QML) quedan en `<app>.log`
+  gracias a `QT_FORCE_STDERR_LOGGING=1`.
+- Para medir rendimiento: `a = cpu(app)`, haz la acción, `cpu(app) - a`
+  (1 tick = 1/100 s de un núcleo).
+
 ## Lo que el banco no puede probar
 
 - Ventanas X11 (Wine, algunos instaladores): no hay XWayland.
