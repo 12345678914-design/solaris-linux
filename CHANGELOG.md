@@ -9,6 +9,21 @@ un equipo con `inti-os 2.0.N` tiene todo lo de esta lista hasta la 2.0.N.
 Los saltos grandes (escritorio nuevo, cambios que se notan mucho) suben
 `INTI_VERSION` (2.0 → 2.1 → 3.0); el resto solo sube N.
 
+## 2.0.136 — 2026-12-07
+- Actualizaciones de Inti: la ISO del 5 de diciembre salió sin la clave de
+  Inti y con el repositorio [inti] desactivado, así que lo instalado con ella
+  no recibía las actualizaciones de las apps de Inti (el resto del sistema sí).
+  El fallo al instalar la clave quedaba oculto. Ahora:
+  - la ISO instala la clave mostrando los errores, tiene un camino de reserva
+    y, si la clave no queda registrada, **la ISO no se construye**;
+  - el instalador comprueba en el disco nuevo que la clave esté cargada y
+    [inti] activo;
+  - «Actualizar» (Ajustes > General) repara el registro de la clave si falta
+    y reintenta una vez si una descarga se corta (GitHub, donde está [inti],
+    a veces se atasca).
+- Nuevo `/usr/lib/titan/inti-activar-repo`: carga la clave de Inti y activa
+  [inti]; con `--comprobar` dice si está listo.
+
 ## 2.0.135 — 2026-12-07
 - Instalador: ya no falla en «Desplegando kernel» con «No se ha encontrado
   ningún kernel» al instalar desde una memoria USB. Con RAM de sobra, el

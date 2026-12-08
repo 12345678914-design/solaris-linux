@@ -994,14 +994,27 @@ if compgen -G '/root/inti-paquetes/inti-*.pkg.tar.zst' >/dev/null; then
   else
     echo "AVISO: no se pudieron registrar los paquetes de Inti" >&2
   fi
-  # La clave de Inti: si viene, se instala y se activa el repositorio [inti]
+  # La clave de Inti: si viene, se instala y se activa el repositorio [inti].
+  # Antes un fallo aquí era silencioso (>/dev/null) y salía una ISO sin la
+  # clave y con [inti] comentado: lo instalado nunca recibía las
+  # actualizaciones de Inti. Ahora se ve el error, hay un camino de reserva y,
+  # si aun así no queda listo, la ISO NO se construye.
   if compgen -G '/root/inti-paquetes/clave/inti-keyring-*.pkg.tar.zst' >/dev/null; then
-    pacman-key --init >/dev/null 2>&1 || true
-    if pacman -U --noconfirm /root/inti-paquetes/clave/inti-keyring-*.pkg.tar.zst >/dev/null 2>&1; then
-      sed -i 's/^#\(\[inti\]\)$/\1/; s/^#\(SigLevel = Required DatabaseOptional\)$/\1/; s|^#\(Server = https://github.com/12345678914-design/inti-repo/releases/download/paquetes\)$|\1|' /etc/pacman.conf
+    [[ -d /etc/pacman.d/gnupg ]] || pacman-key --init >/dev/null 2>&1 || true
+    clave_pkg=$(compgen -G '/root/inti-paquetes/clave/inti-keyring-*.pkg.tar.zst' | head -n 1)
+    if ! pacman -U --noconfirm "${clave_pkg}" 2>&1 | grep -v "unknown key '%INSTALLED_DB%'" | tail -n 15; then :; fi
+    if ! pacman -Q inti-keyring >/dev/null 2>&1; then
+      # Reserva: el mismo resultado sin la transacción completa (registrar el
+      # paquete y poner sus tres ficheros a mano)
+      echo "AVISO: pacman -U inti-keyring falló; se registra la clave por la vía de reserva" >&2
+      pacman -U --dbonly --noconfirm "${clave_pkg}" >/dev/null 2>&1 || true
+      bsdtar -xpf "${clave_pkg}" -C / usr/share/pacman/keyrings
+    fi
+    if bash /usr/lib/titan/inti-activar-repo && bash /usr/lib/titan/inti-activar-repo --comprobar; then
       log "clave de Inti instalada: repositorio [inti] activado"
     else
-      echo "AVISO: no se pudo instalar inti-keyring; [inti] queda desactivado" >&2
+      echo "ERROR: la clave de Inti no quedó registrada; la ISO no recibiría actualizaciones de Inti" >&2
+      exit 1
     fi
   else
     log "sin clave de Inti: el repositorio [inti] queda desactivado"

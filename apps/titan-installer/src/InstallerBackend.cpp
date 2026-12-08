@@ -1438,6 +1438,18 @@ public slots:
         // El gpg-agent que arranca pacman-key dejaría /mnt ocupado al desmontar
         runCmd(QStringLiteral("arch-chroot"), {QStringLiteral("/mnt"), QStringLiteral("gpgconf"), QStringLiteral("--homedir"),
                                                QStringLiteral("/etc/pacman.d/gnupg"), QStringLiteral("--kill"), QStringLiteral("all")});
+        // Repositorio [inti]: la clave de Inti cargada y la sección activa en
+        // pacman.conf. Sin esto lo instalado no recibe nunca las
+        // actualizaciones de Inti (pasó con una ISO a la que le faltó la
+        // clave). Si el script no está o falla, se sigue: no impide arrancar.
+        if (QFile::exists(QStringLiteral("/mnt/usr/lib/titan/inti-activar-repo"))) {
+            const QString errorAntes = lastError; // no es fatal: que no salga como «Detalle» de otro fallo
+            if (!runCmd(QStringLiteral("arch-chroot"), {QStringLiteral("/mnt"), QStringLiteral("/usr/lib/titan/inti-activar-repo")}))
+                qWarning() << "inti-activar-repo: el repositorio [inti] no quedó listo";
+            lastError = errorAntes;
+            runCmd(QStringLiteral("arch-chroot"), {QStringLiteral("/mnt"), QStringLiteral("gpgconf"), QStringLiteral("--homedir"),
+                                                   QStringLiteral("/etc/pacman.d/gnupg"), QStringLiteral("--kill"), QStringLiteral("all")});
+        }
 
         // Configuración para que Flatpak y Wayland reconozcan las aplicaciones instaladas de la tienda
         {

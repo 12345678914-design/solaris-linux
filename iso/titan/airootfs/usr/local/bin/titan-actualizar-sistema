@@ -190,11 +190,22 @@ trabajar() {
 
     # 1. Claves de los repositorios primero: es el fallo más típico al actualizar
     paso 5 "Comprobando las firmas de los paquetes…"
+    # La clave de Inti cargada y [inti] activo (si a un equipo le faltó al
+    # instalarlo, se arregla aquí; sin el paquete inti-keyring no toca nada)
+    if [ -s /usr/share/pacman/keyrings/inti.gpg ] && [ -x /usr/lib/titan/inti-activar-repo ]; then
+        /usr/lib/titan/inti-activar-repo || echo "Aviso: el repositorio de Inti no está listo; las apps de Inti no se actualizarán"
+    fi
     claves="archlinux-keyring"
     pacman -Q inti-keyring >/dev/null 2>&1 && claves="$claves inti-keyring"
+    # Un servidor que se atasca (pasa con GitHub, donde está [inti]) corta la
+    # descarga antes de tocar nada: se reintenta una vez.
     # shellcheck disable=SC2086
     if ! pacman -Sy --needed --noconfirm $claves; then
-        fin error "No se pudo conectar con los repositorios. ¿Hay conexión a Internet?"
+        echo "Reintentando la conexión con los repositorios…"
+        sleep 5
+        # shellcheck disable=SC2086
+        pacman -Sy --needed --noconfirm $claves ||
+            fin error "No se pudo conectar con los repositorios. ¿Hay conexión a Internet?"
     fi
 
     retener_wayfire
@@ -221,6 +232,15 @@ trabajar() {
     # shellcheck disable=SC2086
     pacman -Su --noconfirm --ask=4 $ignorar 2>&1
     r=$?
+    # Si falló al descargar, pacman no instaló nada: un segundo intento
+    # aprovecha lo que ya bajó (está en la caché)
+    if [ "$r" -ne 0 ] && tail -n 30 "$registro" 2>/dev/null | grep -qiE 'failed retrieving file|no se pudo obtener|failed to retrieve|error de la biblioteca de descarga|download library error'; then
+        echo "Se cortó una descarga: reintentando…"
+        sleep 5
+        # shellcheck disable=SC2086
+        pacman -Su --noconfirm --ask=4 $ignorar 2>&1
+        r=$?
+    fi
     if [ "$r" -ne 0 ]; then
         fin error "La actualización no terminó. El sistema sigue como estaba; mira los detalles."
     fi

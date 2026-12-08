@@ -60,6 +60,7 @@ file_permissions=(
   ["/usr/lib/titan/titan-greeter-sesion"]="0:0:755"
   ["/usr/lib/titan/titan-arranque-grafico"]="0:0:755"
   ["/usr/lib/titan/titan-sin-3d"]="0:0:755"
+  ["/usr/lib/titan/inti-activar-repo"]="0:0:755"
   ["/usr/lib/titan/inti-identidad"]="0:0:755"
   ["/usr/lib/titan/titan-grafica-nvidia"]="0:0:755"
   ["/usr/lib/titan/titan-terminal-buscar"]="0:0:755"

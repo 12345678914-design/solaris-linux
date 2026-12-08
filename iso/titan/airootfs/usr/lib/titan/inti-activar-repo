@@ -1,0 +1,78 @@
+#!/bin/sh
+# Inti OS - deja listo el repositorio [inti] para recibir actualizaciones.
+#
+# Hace falta que:
+#   1. la clave de Inti (paquete inti-keyring: /usr/share/pacman/keyrings/inti*)
+#      esté cargada y firmada en el llavero de pacman, y
+#   2. la sección [inti] de /etc/pacman.conf esté activa (viene comentada).
+#
+# Si falta la clave en el llavero, la carga (pacman-key --populate inti). Si
+# [inti] está comentado y la clave está, lo activa. No descarga nada ni usa la
+# red. Sin el paquete inti-keyring no activa nada: pacman rechazaría todos
+# los paquetes de [inti] y fallaría la actualización entera.
+#
+#   inti-activar-repo [raíz]     (root; raíz = / por defecto, /mnt al instalar)
+#   inti-activar-repo --comprobar [raíz]   solo dice si está listo (salida 0/1)
+#
+# Lo usan customize_airootfs.sh (la ISO), el instalador y titan-actualizar-sistema.
+set -u
+
+comprobar=0
+if [ "${1:-}" = "--comprobar" ]; then
+    comprobar=1
+    shift
+fi
+raiz="${1:-/}"
+raiz="${raiz%/}"
+conf="${raiz}/etc/pacman.conf"
+llaves="${raiz}/usr/share/pacman/keyrings"
+gpgdir="${raiz}/etc/pacman.d/gnupg"
+
+huella=$(sed -n 's/^\([0-9A-Fa-f]\{40\}\):.*/\1/p' "${llaves}/inti-trusted" 2>/dev/null | head -n 1)
+
+activo() { grep -q '^\[inti\]$' "$conf" 2>/dev/null; }
+clave_cargada() {
+    [ -n "$huella" ] || return 1
+    # Firmada localmente = de confianza total para pacman
+    gpg --homedir "$gpgdir" --no-permission-warning --batch --with-colons --list-keys "$huella" 2>/dev/null |
+        grep -q '^pub:[fu]:'
+}
+
+if [ "$comprobar" = 1 ]; then
+    [ -s "${llaves}/inti.gpg" ] && [ -n "$huella" ] && clave_cargada && activo
+    exit $?
+fi
+
+if [ ! -s "${llaves}/inti.gpg" ] || [ -z "$huella" ]; then
+    echo "inti-activar-repo: falta el paquete inti-keyring; [inti] se queda como está" >&2
+    exit 1
+fi
+
+if ! clave_cargada; then
+    echo "Cargando la clave de Inti en el llavero de pacman"
+    if [ "$raiz" = "" ]; then
+        [ -d "$gpgdir" ] || pacman-key --init >/dev/null 2>&1
+        pacman-key --populate inti >/dev/null 2>&1
+    else
+        [ -d "$gpgdir" ] || arch-chroot "$raiz" pacman-key --init >/dev/null 2>&1
+        arch-chroot "$raiz" pacman-key --populate inti >/dev/null 2>&1
+        # El gpg-agent que arranca pacman-key dejaría ocupado el disco
+        gpgconf --homedir "$gpgdir" --kill all >/dev/null 2>&1 || true
+    fi
+    if ! clave_cargada; then
+        echo "inti-activar-repo: no se pudo cargar la clave de Inti" >&2
+        exit 1
+    fi
+fi
+
+if ! activo; then
+    if ! grep -q '^#\[inti\]$' "$conf" 2>/dev/null; then
+        echo "inti-activar-repo: ${conf} no tiene la sección [inti]" >&2
+        exit 1
+    fi
+    echo "Activando el repositorio de Inti"
+    # Descomenta desde «#[inti]» hasta la primera línea en blanco
+    sed -i '/^#\[inti\]$/,/^$/ s/^#//' "$conf"
+    activo || { echo "inti-activar-repo: no se pudo activar [inti]" >&2; exit 1; }
+fi
+exit 0
