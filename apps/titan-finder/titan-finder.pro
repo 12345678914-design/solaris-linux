@@ -16,6 +16,7 @@ SOURCES += \
     src/FinderBackend.cpp \
     src/Operaciones.cpp \
     src/Explorador.cpp \
+    src/Etiquetas.cpp \
     ../titan-common/ThemeManager.cpp
 
 HEADERS += \

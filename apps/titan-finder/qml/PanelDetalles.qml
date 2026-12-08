@@ -18,6 +18,8 @@ Rectangle {
         if (nSel > 1) d = ({})
         else if (nSel === 0 && finderBackend.enRecientes)
             d = { nombre: "Recientes", tipo: "Lo último que has abierto", icono: "qrc:/icons/notes.png" }
+        else if (nSel === 0 && finderBackend.enEtiqueta)
+            d = { nombre: finderBackend.currentPathName, tipo: "Etiqueta", icono: "qrc:/icons/folder.png" }
         else d = finderBackend.detalles(ruta)
     }
     onRutaChanged: actualizar()
@@ -144,6 +146,7 @@ Rectangle {
                 Dato { k: "Creado"; v: panel.d.creado || "" }
                 Dato { k: "Modificado"; v: panel.d.modificado || "" }
                 Dato { k: "Dónde"; v: panel.d.carpeta || "" }
+                Dato { k: "Etiquetas"; v: panel.d.etiquetas || "" }
             }
 
             Column {
@@ -166,12 +169,12 @@ Rectangle {
                     onPulsado: titanThemeManager.wallpaper = panel.ruta
                 }
                 Accion {
-                    visible: panel.nSel === 0 && !finderBackend.enPapelera && !finderBackend.enRecientes && !finderBackend.enRed
+                    visible: panel.nSel === 0 && !finderBackend.enPapelera && !finderBackend.enRecientes && !finderBackend.enEtiqueta && !finderBackend.enRed
                     texto: "Abrir en Terminal"
                     onPulsado: finderBackend.openTerminal()
                 }
                 Accion {
-                    visible: !finderBackend.enPapelera && !finderBackend.enRed && (panel.nSel > 0 || !finderBackend.enRecientes)
+                    visible: !finderBackend.enPapelera && !finderBackend.enRed && (panel.nSel > 0 || (!finderBackend.enRecientes && !finderBackend.enEtiqueta))
                     texto: panel.nSel > 1 ? "Copiar las rutas" : "Copiar ruta"
                     onPulsado: finderBackend.copiarRuta(panel.nSel > 0 ? panel.lista.objetivo() : [finderBackend.currentPath])
                 }

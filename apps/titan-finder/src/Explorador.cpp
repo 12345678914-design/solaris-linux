@@ -239,7 +239,7 @@ void FinderBackend::apuntarReciente(const QString &path)
 void FinderBackend::buscarEnSubcarpetas()
 {
     const QString texto = sinAcentos(m_searchQuery.trimmed());
-    if (texto.size() < 2 || enRecientes() || enPapelera() || !QFileInfo(m_currentPath).isDir())
+    if (texto.size() < 2 || enRecientes() || enEtiqueta() || enPapelera() || !QFileInfo(m_currentPath).isDir())
         return;
     const int generacion = ++m_generacionBusqueda;
     const QString base = m_currentPath;

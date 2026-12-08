@@ -169,13 +169,20 @@ void DesktopBackend::ensureSampleDesktop()
 {
     QDir desk(m_desktopPath);
 
-    // 1. Carpeta Planning como en la referencia de macOS
-    if (!desk.exists(QStringLiteral("Planning"))) {
-        desk.mkdir(QStringLiteral("Planning"));
-        QFile sampleNotes(m_desktopPath + QStringLiteral("/Planning/Proyectos 2026.txt"));
-        if (sampleNotes.open(QIODevice::WriteOnly | QIODevice::Text)) {
-            sampleNotes.write("Plan de desarrollo y diseño TITAN Linux estilo macOS\n");
-            sampleNotes.close();
+    // 1. Las versiones anteriores creaban una carpeta de ejemplo «Planning»
+    //    con «Proyectos 2026.txt». Ya no se crea; si sigue tal cual la dejó
+    //    el sistema (sin nada más dentro ni cambios), se quita. Si el usuario
+    //    la usó, no se toca.
+    {
+        const QString planning = m_desktopPath + QStringLiteral("/Planning");
+        const QString nota = planning + QStringLiteral("/Proyectos 2026.txt");
+        const QStringList dentro = QDir(planning).entryList(QDir::AllEntries | QDir::Hidden | QDir::NoDotAndDotDot);
+        QFile f(nota);
+        if (dentro == QStringList{QStringLiteral("Proyectos 2026.txt")} && f.open(QIODevice::ReadOnly)
+            && f.readAll() == QByteArrayLiteral("Plan de desarrollo y diseño TITAN Linux estilo macOS\n")) {
+            f.close();
+            QFile::remove(nota);
+            QDir().rmdir(planning);
         }
     }
 

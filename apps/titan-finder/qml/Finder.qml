@@ -318,7 +318,7 @@ TitanWindow {
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
-            text: (finderBackend.buscando ? "Buscando en las subcarpetas…      " : "")
+            text: (finderBackend.buscando ? (finderBackend.enEtiqueta ? "Buscando en tu carpeta personal…      " : "Buscando en las subcarpetas…      ") : "")
                   + finderBackend.totalItemsText
                   + (fileList.nSel > 0 ? "      " + fileList.nSel + (fileList.nSel === 1 ? " elemento seleccionado" : " elementos seleccionados") : "")
             color: theme.contentTextSecondary

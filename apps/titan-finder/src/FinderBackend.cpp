@@ -257,6 +257,7 @@ QString FinderBackend::currentPathName() const
 {
     if (m_currentPath == QDir::homePath()) return QStringLiteral("Carpeta personal");
     if (m_currentPath == rutaRecientes()) return QStringLiteral("Recientes");
+    if (enEtiqueta()) return nombreEtiqueta(m_currentPath);
     if (m_currentPath == QStringLiteral("/")) return QStringLiteral("Sistema");
     if (enRed()) {
         const QStringList p = Red::partes(m_currentPath);
@@ -271,7 +272,7 @@ QString FinderBackend::currentPathName() const
 
 bool FinderBackend::canGoUp() const
 {
-    return m_currentPath != QStringLiteral("/") && !m_currentPath.isEmpty() && m_currentPath != rutaRecientes() && !enRed();
+    return m_currentPath != QStringLiteral("/") && !m_currentPath.isEmpty() && m_currentPath != rutaRecientes() && !enRed() && !enEtiqueta();
 }
 
 QVariantList FinderBackend::pathSegments() const
@@ -280,6 +281,9 @@ QVariantList FinderBackend::pathSegments() const
     if (m_currentPath.isEmpty()) return segments;
     if (m_currentPath == rutaRecientes())
         return {QVariantMap{{QStringLiteral("name"), QStringLiteral("Recientes")}, {QStringLiteral("path"), rutaRecientes()}}};
+    if (enEtiqueta())
+        return {QVariantMap{{QStringLiteral("name"), QStringLiteral("Etiquetas")}, {QStringLiteral("path"), m_currentPath}},
+                QVariantMap{{QStringLiteral("name"), nombreEtiqueta(m_currentPath)}, {QStringLiteral("path"), m_currentPath}}};
     if (enRed()) {
         QVariantList r{QVariantMap{{QStringLiteral("name"), QStringLiteral("Red")}, {QStringLiteral("path"), Red::raiz()}}};
         const QUrl u(m_currentPath);
@@ -323,6 +327,7 @@ QString FinderBackend::nombreDe(const QString &ruta) const
 {
     if (ruta.isEmpty() || ruta == QDir::homePath()) return QStringLiteral("Carpeta personal");
     if (ruta == rutaRecientes()) return QStringLiteral("Recientes");
+    if (esRutaEtiqueta(ruta)) return nombreEtiqueta(ruta);
     if (ruta == QStringLiteral("/")) return QStringLiteral("Sistema");
     if (ruta == QDir::homePath() + QStringLiteral("/.local/share/Trash/files")) return QStringLiteral("Papelera");
     if (Red::esRed(ruta)) {
@@ -451,7 +456,7 @@ bool FinderBackend::recibirPestana(const QString &json, int antes)
     const QJsonArray h = o.value(QStringLiteral("historial")).toArray();
     for (int k = 0; k < h.size() && k < 200; ++k) {
         const QString r = h.at(k).toString();
-        if (QFileInfo(r).isDir() || r == rutaRecientes() || Red::esRed(r)) historial << r;
+        if (QFileInfo(r).isDir() || r == rutaRecientes() || esRutaEtiqueta(r) || Red::esRed(r)) historial << r;
         else if (k <= indice) --indice;
     }
     if (historial.isEmpty()) return false;
@@ -503,7 +508,7 @@ void FinderBackend::goTo(const QString &path)
         return;
     }
     QString canonical = uriRed.isEmpty() ? path : uriRed;
-    if (canonical != rutaRecientes() && uriRed.isEmpty()) {
+    if (canonical != rutaRecientes() && !esRutaEtiqueta(canonical) && uriRed.isEmpty()) {
         canonical = QDir(path).canonicalPath();
         if (canonical.isEmpty()) canonical = path;
         if (!QDir(canonical).exists()) return;
@@ -564,6 +569,12 @@ void FinderBackend::onDirectoryChanged(const QString &path)
 
 void FinderBackend::loadDirectory(const QString &path)
 {
+    // Al cambiar de sitio, lo que se estaba buscando (en subcarpetas o lo
+    // de una etiqueta) se para. Recargar la misma carpeta no lo corta.
+    if (path != m_currentPath || esRutaEtiqueta(path)) {
+        ++m_generacionBusqueda;
+        if (m_buscando) { m_buscando = false; emit busquedaChanged(); }
+    }
     m_currentPath = path;
 
     // Actualizar observador de cambios en disco
@@ -583,6 +594,15 @@ void FinderBackend::loadDirectory(const QString &path)
         m_buscandoRed = true;
         m_red->listar(path);
         m_freeSpaceText.clear();
+        emit freeSpaceTextChanged();
+        filterAndSortEntries();
+        emit currentPathChanged();
+        return;
+    }
+
+    if (esRutaEtiqueta(path)) {
+        cargarEtiqueta(path.mid(4));   // en otro hilo; llena la lista al acabar
+        m_freeSpaceText.clear();       // está repartido por varias carpetas
         emit freeSpaceTextChanged();
         filterAndSortEntries();
         emit currentPathChanged();
@@ -860,9 +880,13 @@ void FinderBackend::setSearchQuery(const QString &query)
     if (m_searchQuery != query) {
         m_searchQuery = query;
         emit searchQueryChanged();
-        ++m_generacionBusqueda;          // lo que se estaba buscando ya no vale
         m_extraBusqueda.clear();
-        if (m_buscando) { m_buscando = false; emit busquedaChanged(); }
+        // Lo que se estaba buscando ya no vale (salvo la carga de una
+        // etiqueta: el texto solo filtra lo que encuentre)
+        if (!enEtiqueta()) {
+            ++m_generacionBusqueda;
+            if (m_buscando) { m_buscando = false; emit busquedaChanged(); }
+        }
         filterAndSortEntries();
         m_temporizadorBusqueda->start(); // y en un momento, en las subcarpetas
     }
@@ -901,6 +925,7 @@ QVariantMap FinderBackend::detalles(const QString &path) const
     m[QStringLiteral("esCarpeta")] = fi.isDir();
     m[QStringLiteral("tipo")] = resolveType(fi);
     m[QStringLiteral("icono")] = resolveIcon(fi);
+    m[QStringLiteral("etiquetas")] = nombresEtiquetas(fi.absoluteFilePath());
     if (fi.isDir()) {
         const int n = QDir(fi.absoluteFilePath()).entryList(QDir::Dirs | QDir::Files | QDir::NoDotAndDotDot).size();
         m[QStringLiteral("tamano")] = n == 1 ? QStringLiteral("1 elemento") : QStringLiteral("%1 elementos").arg(n);
@@ -1827,6 +1852,8 @@ QVariantMap FinderBackend::entradaDe(const QFileInfo &info) const
     entry[QStringLiteral("icon")] = resolveIcon(info);
     // Las fotos se ven en miniatura en la vista de iconos
     entry[QStringLiteral("foto")] = !info.isDir() && esFoto(info.suffix().toLower());
+    // Puntos de color de sus etiquetas (user.xdg.tags)
+    entry[QStringLiteral("etiquetas")] = coloresDe(info.absoluteFilePath());
 
     return entry;
 }

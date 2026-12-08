@@ -1037,6 +1037,27 @@ Rectangle {
         var n = ruta.substring(ruta.lastIndexOf("/") + 1)
         return n.length > 18 ? n.substring(0, 16) + "…" : n
     }
+    // Submenú «Etiqueta»: los 7 colores (con ✓ si todos los elegidos la tienen)
+    // y «Quitar etiquetas» si alguno tiene alguna.
+    function opcionesEtiqueta(rutas) {
+        var l = []
+        var alguna = false
+        var tienen = {}
+        for (var i = 0; i < rutas.length; ++i) {
+            var c = finderBackend.etiquetasDe(rutas[i])
+            if (c.length > 0) alguna = true
+            for (var j = 0; j < c.length; ++j) tienen[c[j]] = (tienen[c[j]] || 0) + 1
+        }
+        finderBackend.etiquetasDisponibles().forEach(function (e) {
+            l.push({ t: e.nombre, color: e.color, k: tienen[e.clave] === rutas.length ? "✓" : "",
+                     a: function () { finderBackend.alternarEtiqueta(rutas, e.clave) } })
+        })
+        if (alguna) {
+            l.push({ sep: true })
+            l.push({ t: "Quitar etiquetas", i: "✕", a: function () { finderBackend.quitarEtiquetas(rutas) } })
+        }
+        return l
+    }
     function opcionesMenu() {
         var n = selectedPaths.length
         var cuantos = n > 1 ? " (" + n + ")" : ""
@@ -1089,6 +1110,7 @@ Rectangle {
             o.push({ t: "Copiar" + cuantos, i: "⧉", k: "Ctrl+C", a: fileListRoot.copiar })
             var rutas = selectedPaths.slice()
             o.push({ t: n === 1 ? "Copiar ruta" : "Copiar rutas", i: "⌗", a: function () { finderBackend.copiarRuta(rutas) } })
+            o.push({ t: "Etiqueta", i: "●", sub: function () { return fileListRoot.opcionesEtiqueta(rutas) } })
             if (n === 1 && selectedIsDir && finderBackend.hasClipboard)
                 o.push({ t: "Pegar dentro" + (finderBackend.portapapelesCantidad > 1 ? " (" + finderBackend.portapapelesCantidad + ")" : ""), i: "📥", a: fileListRoot.pegarDentro })
             if (finderBackend.puedeEscribir)
@@ -1201,9 +1223,17 @@ Rectangle {
                 width: 20
                 anchors.verticalCenter: parent.verticalCenter
                 horizontalAlignment: Text.AlignHCenter
-                text: fila.modelData.marca ? "✓" : (fila.modelData.i || "")
+                text: fila.modelData.color ? "" : (fila.modelData.marca ? "✓" : (fila.modelData.i || ""))
                 color: parent.tinta
                 font.pixelSize: 11
+                Rectangle {
+                    visible: !!fila.modelData.color
+                    anchors.centerIn: parent
+                    width: 11; height: 11; radius: 5.5
+                    color: fila.modelData.color || "transparent"
+                    border.color: fila.activa ? "#ffffff" : "transparent"
+                    border.width: 1
+                }
             }
             Text {
                 anchors.left: opIcono.right
@@ -1511,11 +1541,23 @@ Rectangle {
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
                 text: finderBackend.searchQuery.length > 0 ? "No se encontraron resultados"
+                      : finderBackend.enEtiqueta ? (finderBackend.buscando ? "Buscando lo marcado con " + finderBackend.currentPathName + "…"
+                                                                           : "Nada marcado con " + finderBackend.currentPathName)
                       : finderBackend.enPapelera ? "La Papelera está vacía"
                       : finderBackend.enRed ? (finderBackend.buscandoRed ? "Buscando equipos en la red…" : "No se ve ningún equipo")
                       : "Esta carpeta está vacía"
                 color: theme.contentTextSecondary
                 font.pixelSize: 14
+            }
+            Text {
+                visible: finderBackend.enEtiqueta && !finderBackend.buscando && finderBackend.searchQuery.length === 0
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: 380
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                text: "Para marcar un archivo o carpeta, haz clic derecho sobre él y elige Etiqueta."
+                color: theme.contentTextSecondary
+                font.pixelSize: 12
             }
             Text {
                 visible: finderBackend.enRed && !finderBackend.buscandoRed && finderBackend.searchQuery.length === 0
@@ -1628,6 +1670,24 @@ Rectangle {
                                     asynchronous: true
                                     cache: false
                                     smooth: true
+                                }
+                                // Etiquetas: puntos de color en la esquina (no mueven nada)
+                                Row {
+                                    visible: !!modelData.etiquetas && modelData.etiquetas.length > 0
+                                    anchors.right: parent.right
+                                    anchors.bottom: parent.bottom
+                                    anchors.rightMargin: 2
+                                    spacing: -4
+                                    Repeater {
+                                        model: modelData.etiquetas || []
+                                        Rectangle {
+                                            required property string modelData
+                                            width: 13; height: 13; radius: 6.5
+                                            color: modelData
+                                            border.color: theme.contentBackground
+                                            border.width: 2
+                                        }
+                                    }
                                 }
                             }
                             Text {
@@ -1769,12 +1829,29 @@ Rectangle {
                                         opacity: finderBackend.portapapelesCortado && finderBackend.clipboardPath === modelData.path ? 0.5 : 1
                                     }
                                     Text {
+                                        id: lNombre
                                         anchors.verticalCenter: parent.verticalCenter
                                         text: modelData.name
                                         color: lEl.seleccionado ? "#ffffff" : theme.contentTextPrimary
                                         font.pixelSize: 12
                                         elide: Text.ElideRight
-                                        width: parent.width - 30
+                                        width: Math.min(implicitWidth, parent.width - 30 - lPuntos.width - (lPuntos.visible ? 8 : 0))
+                                    }
+                                    Row {
+                                        id: lPuntos
+                                        visible: !!modelData.etiquetas && modelData.etiquetas.length > 0
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        spacing: -3
+                                        Repeater {
+                                            model: modelData.etiquetas || []
+                                            Rectangle {
+                                                required property string modelData
+                                                width: 10; height: 10; radius: 5
+                                                color: modelData
+                                                border.color: lEl.seleccionado ? "#ffffff" : theme.contentBackground
+                                                border.width: 1.5
+                                            }
+                                        }
                                     }
                                 }
                                 Text { width: 150; anchors.verticalCenter: parent.verticalCenter; text: modelData.modified; color: lEl.seleccionado ? "#ffffff" : theme.contentTextSecondary; font.pixelSize: 11 }

@@ -9,6 +9,18 @@ un equipo con `inti-os 2.0.N` tiene todo lo de esta lista hasta la 2.0.N.
 Los saltos grandes (escritorio nuevo, cambios que se notan mucho) suben
 `INTI_VERSION` (2.0 → 2.1 → 3.0); el resto solo sube N.
 
+## 2.0.134 — 2026-12-07
+- Explorador de archivos: las etiquetas de colores ya funcionan. Clic derecho
+  › Etiqueta para marcar uno o varios elementos (Rojo, Naranja, Amarillo,
+  Verde, Azul, Morado, Gris); se ven como puntos de color junto al nombre y en
+  Detalles. Al pulsar un color en el panel lateral salen todos los elementos
+  marcados con él. Se guardan en el propio archivo (`user.xdg.tags`, igual que
+  en KDE), así que siguen aunque lo muevas o le cambies el nombre. La búsqueda
+  se hace solo al pulsar el color, sin nada trabajando de fondo. Las memorias
+  USB en FAT32, exFAT o NTFS no admiten etiquetas y se avisa.
+- Escritorio: ya no crea la carpeta de ejemplo «Planning». La que dejaron las
+  versiones anteriores se borra si sigue intacta; si la usaste, se queda.
+
 ## 2.0.133 — 2026-12-07
 - Banco de pruebas: los mensajes de las apps quedan en su registro, el Dock
   ve las ventanas abiertas y el escritorio se abre sin pantalla de bloqueo.

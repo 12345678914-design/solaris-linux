@@ -36,6 +36,8 @@ class FinderBackend : public QObject
     Q_PROPERTY(QString textoDeshacer READ textoDeshacer NOTIFY deshacerChanged)
     // Recientes: lista virtual con lo último abierto (recently-used.xbel)
     Q_PROPERTY(bool enRecientes READ enRecientes NOTIFY currentPathChanged)
+    // Etiquetas de colores: la vista "tag:red" lista lo marcado en rojo (Etiquetas.cpp)
+    Q_PROPERTY(bool enEtiqueta READ enEtiqueta NOTIFY currentPathChanged)
     // Red: otros equipos y carpetas compartidas (Red.h)
     Q_PROPERTY(bool enRed READ enRed NOTIFY currentPathChanged)
     // Pestañas, como en el Explorador de Windows 11: [{titulo, ruta}]
@@ -95,6 +97,11 @@ public:
     qint64 proceso() const;
     bool buscando() const { return m_buscando; }
     static QString rutaRecientes() { return QStringLiteral("recent:///"); }
+    bool enEtiqueta() const;
+    static bool esRutaEtiqueta(const QString &ruta);
+    static QString nombreEtiqueta(const QString &ruta);
+    QStringList coloresDe(const QString &path) const;
+    QString nombresEtiquetas(const QString &path) const;
     void setPanelDetalles(bool v);
     void setViewMode(const QString &mode);
 
@@ -144,6 +151,12 @@ public:
     Q_INVOKABLE QVariantList aplicacionesPara(const QString &path) const;
     Q_INVOKABLE void abrirCon(const QString &path, const QString &desktop);
     Q_INVOKABLE void copiarRuta(const QStringList &paths);
+    // Etiquetas de colores: [{clave, nombre, color}], claves de un archivo,
+    // poner/quitar una (a todos; si ya la tenían todos, se quita) y quitar todas
+    Q_INVOKABLE QVariantList etiquetasDisponibles() const;
+    Q_INVOKABLE QStringList etiquetasDe(const QString &path) const;
+    Q_INVOKABLE void alternarEtiqueta(const QStringList &paths, const QString &clave);
+    Q_INVOKABLE void quitarEtiquetas(const QStringList &paths);
     Q_INVOKABLE QString escritorio() const { return QDir::homePath() + QStringLiteral("/Escritorio"); }
 
     Q_INVOKABLE void goTo(const QString &path);
@@ -262,6 +275,8 @@ private:
 
     // Recientes y búsqueda en subcarpetas
     void cargarRecientes();
+    void cargarEtiqueta(const QString &clave);
+    void actualizarEtiquetas(const QStringList &paths);
     class Red *m_red = nullptr;
     bool m_buscandoRed = false;
     struct Pestana { QStringList historial; int indice = -1; };
