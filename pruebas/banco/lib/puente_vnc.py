@@ -56,6 +56,9 @@ class Manejador(http.server.SimpleHTTPRequestHandler):
             return super().do_GET()
         clave = self.headers.get("Sec-WebSocket-Key", "")
         acepta = base64.b64encode(hashlib.sha1((clave + GUID).encode()).digest()).decode()
+        # El 101 tiene que ir como HTTP/1.1: Firefox rechaza «HTTP/1.0 101»
+        # (Chrome lo acepta). Solo aquí; los archivos siguen en HTTP/1.0.
+        self.protocol_version = "HTTP/1.1"
         self.send_response(101, "Switching Protocols")
         self.send_header("Upgrade", "websocket")
         self.send_header("Connection", "Upgrade")

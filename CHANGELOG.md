@@ -9,6 +9,11 @@ un equipo con `inti-os 2.0.N` tiene todo lo de esta lista hasta la 2.0.N.
 Los saltos grandes (escritorio nuevo, cambios que se notan mucho) suben
 `INTI_VERSION` (2.0 → 2.1 → 3.0); el resto solo sube N.
 
+## 2.0.140 — 2026-12-08
+- Banco de pruebas: `banco ver` ya conecta en Firefox. noVNC mostraba
+  «Failed to connect to server» porque el puente respondía al WebSocket con
+  «HTTP/1.0 101», que Firefox rechaza (Chrome y Brave lo aceptaban).
+
 ## 2.0.139 — 2026-12-08
 - build-iso.sh: al terminar (bien o con error) devuelve al dueño del
   proyecto los archivos que quedaron de root en apps/ al compilar las apps
