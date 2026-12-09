@@ -18,6 +18,37 @@ pruebas/banco/banco ultimo              # dónde quedó la captura
 `abrir` compila la app si hace falta, así que sirve para ver al momento cómo
 queda un cambio en el QML o en el C++.
 
+## Manejarla en directo (`ver`)
+
+```bash
+pruebas/banco/banco ver titan-finder
+pruebas/banco/banco ver titan-musica --casa build/mi-casa   # con tus canciones de prueba
+```
+
+Abre la app en la burbuja y la muestra **en tu navegador**, ya conectada: la
+manejas con tu ratón y tu teclado como si estuviera en tu escritorio. Termina
+al cerrar la app o con **Ctrl+C** en la terminal.
+
+Funciona igual en cualquier escritorio (Hyprland, GNOME, KDE, X11...), porque
+solo necesita un navegador: la burbuja no abre ninguna ventana en tu sesión.
+
+| Opción | Para qué |
+|---|---|
+| `--vnc` | Sin navegador: conecta tu cliente VNC (TigerVNC, Remmina, RealVNC) al puerto que indica |
+| `--sin-navegador` | Solo imprime el enlace (para abrirlo tú) |
+| `--teclado latam` | Distribución del teclado; por defecto, la de tu equipo |
+| `--res 1920x1080` | Pantalla más grande |
+
+Desde **otro equipo** (por ejemplo, programas en un servidor): ejecuta `ver`
+allí con `--sin-navegador`, abre un túnel `ssh -L 6080:127.0.0.1:6080 servidor`
+y abre el enlace en tu navegador. Todo escucha solo en `127.0.0.1`: nadie de la
+red puede conectarse.
+
+Por dentro: `wayvnc` comparte la pantalla de la burbuja y
+[lib/puente_vnc.py](lib/puente_vnc.py) sirve el visor web noVNC y lo une con
+`wayvnc` (el WebSocket propio de `wayvnc` se cae al conectar). `banco preparar`
+descarga noVNC con su suma SHA-256 fijada en `banco`.
+
 ## Escribir una prueba
 
 ```bash
@@ -152,15 +183,18 @@ incidente añadió una de estas paredes.
 - Lo que necesita root: Plymouth, el instalador escribiendo en un disco,
   instalar idiomas o paquetes de verdad.
 - Rendimiento con GPU y animaciones (las capturas son fijas).
-- En labwc no hay ratón ni teclado simulados, y la pantalla es siempre 1280x720.
+- En labwc no hay ratón ni teclado simulados, y la pantalla es siempre 1280x720
+  (por eso `ver` solo funciona con Wayfire).
+- El sonido no sale de la burbuja: en `ver` ves Música reproducir, pero no la
+  oyes.
 
 Para eso: la ISO en QEMU (`make iso`, `make qemu` y `verify/`) o un equipo real.
 
 ## Requisitos
 
 Arch Linux o derivado (CachyOS) con `grim`, `python`, `qt6-base`, `curl` y
-`libarchive`. `python-pillow` es opcional (lo usa `cambio()`). `banco preparar`
-descarga Wayfire, wf-config, wlroots y labwc de los repositorios que tenga
+`libarchive`. Para `ver`, un navegador cualquiera. `python-pillow` es opcional (lo usa `cambio()`). `banco preparar`
+descarga Wayfire, wf-config, wlroots, labwc y wayvnc de los repositorios que tenga
 configurados pacman, comprueba sus firmas con el anillo de claves de pacman y
 los extrae en `build/banco/wf/`. **No instala nada en el sistema ni usa root.**
 

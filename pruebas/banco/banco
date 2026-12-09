@@ -9,6 +9,7 @@
 # Uso rápido:
 #   pruebas/banco/banco preparar              (una vez: descarga Wayfire)
 #   pruebas/banco/banco abrir titan-calc      (abre una app y saca una captura)
+#   pruebas/banco/banco ver titan-finder      (la manejas en directo en el navegador)
 #   pruebas/banco/banco nueva mi-prueba       (crea una prueba desde la plantilla)
 #   pruebas/banco/banco ejecutar mi-prueba    (la ejecuta y guarda los resultados)
 #
@@ -20,6 +21,11 @@ BANCO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 RAIZ="$(cd "${BANCO}/../.." && pwd)"
 TRABAJO="${RAIZ}/build/banco"            # todo lo generado (fuera de git)
 WF="${TRABAJO}/wf"                       # Wayfire y labwc descargados
+NOVNC="${TRABAJO}/novnc"                 # visor web de «banco ver»
+# noVNC (visor VNC en el navegador): versión fija y su suma, para que no se
+# pueda colar otro código. Para actualizarlo, cambiar las dos líneas.
+NOVNC_VERSION="1.7.0"
+NOVNC_SHA256="b1003a11b6e6e8d8f7f5e5586daae7f8ca651d8aee0aa155ff9ac841c48f52c6"
 APPS_BUILD="${TRABAJO}/apps"             # apps compiladas para el banco
 RESULTADOS="${TRABAJO}/resultados"
 PRUEBAS="${BANCO}/pruebas"
@@ -33,10 +39,15 @@ ayuda() {
   cat <<EOF
 ${N}Banco de pruebas aislado de Inti OS${F}
 
-  banco preparar                 Descarga Wayfire/labwc (sin instalar nada) y
+  banco preparar                 Descarga Wayfire/labwc/wayvnc y el visor web
+                                 noVNC (sin instalar nada) y
                                  compila los plugins de Inti. Se hace una vez.
   banco abrir <app> [opciones]   Abre una app de apps/ en la burbuja y saca
                                  una captura. La forma más rápida de mirar algo.
+  banco ver <app> [opciones]     Abre la app en la burbuja y la muestra EN
+                                 DIRECTO en el navegador: la manejas con tu
+                                 ratón y tu teclado. Termina al cerrar la app
+                                 o con Ctrl+C.
   banco nueva <nombre>           Crea pruebas/banco/pruebas/<nombre>.py desde
                                  la plantilla, lista para editar.
   banco ejecutar <prueba> [opc.] Ejecuta una prueba (nombre o ruta a un .py).
@@ -60,6 +71,13 @@ Opciones de abrir/ejecutar/todas:
   --idioma C.UTF-8    Idioma de la burbuja (por defecto español si existe).
   --espera 8          (solo abrir) Segundos antes de la captura (por defecto 2).
 
+Opciones de ver (además de --res, --casa, --bus-sistema, --idioma, --tiempo):
+  --vnc               Sin navegador: deja el puerto VNC para tu propio cliente
+                      (TigerVNC, Remmina, RealVNC...).
+  --sin-navegador     No abre el navegador; solo imprime el enlace.
+  --teclado latam     Distribución del teclado (por defecto, la de tu equipo).
+  --tiempo            En ver, por defecto 3600 s (una hora).
+
 Resultados: ${RESULTADOS#"${RAIZ}/"}/<fecha>-<prueba>/
   *.png          capturas         resumen.txt   comprobaciones OK/FALLO
   prueba.log     salida de la prueba y de las apps
@@ -77,8 +95,8 @@ preparar() {
   [[ ${#falta[@]} -eq 0 ]] || error "faltan programas en el equipo: ${falta[*]}"
 
   mkdir -p "${TRABAJO}/paquetes" "${WF}"
-  info "buscando Wayfire, wf-config, wlroots y labwc en los repositorios de pacman..."
-  local urls; urls="$(pacman -Sddp wayfire wf-config wlroots0.20 labwc libsfdo 2>/dev/null)" \
+  info "buscando Wayfire, wf-config, wlroots, labwc y wayvnc en los repositorios de pacman..."
+  local urls; urls="$(pacman -Sddp wayfire wf-config wlroots0.20 labwc libsfdo wayvnc neatvnc aml 2>/dev/null)" \
     || error "pacman -Sp no devolvió paquetes (¿base de datos sin sincronizar?)"
   local anillo=/etc/pacman.d/gnupg/pubring.kbx
   for u in ${urls}; do
@@ -105,7 +123,26 @@ preparar() {
     || aviso "no se compilaron los plugins de Inti; el banco funciona igual sin ellos"
 
   [[ -x "${WF}/usr/bin/wayfire" ]] || error "Wayfire no quedó en ${WF}"
+  preparar_novnc
   info "${V}listo.${F} Prueba: ${N}pruebas/banco/banco abrir titan-calc${F}"
+}
+
+# Visor web para «banco ver»: el código de noVNC tal cual se publicó
+preparar_novnc() {
+  [[ -f "${NOVNC}/vnc.html" && "$(cat "${NOVNC}/.version" 2>/dev/null)" == "${NOVNC_VERSION}" ]] && return 0
+  local f="${TRABAJO}/paquetes/noVNC-${NOVNC_VERSION}.tar.gz"
+  if [[ ! -f "$f" ]]; then
+    info "descargando el visor web noVNC ${NOVNC_VERSION}"
+    curl -fsSL -o "$f" "https://github.com/novnc/noVNC/archive/refs/tags/v${NOVNC_VERSION}.tar.gz" \
+      || { rm -f "$f"; aviso "no se pudo descargar noVNC: «banco ver» no funcionará (el resto sí)"; return 0; }
+  fi
+  if [[ "$(sha256sum "$f" | cut -d' ' -f1)" != "${NOVNC_SHA256}" ]]; then
+    rm -f "$f"; error "la suma de noVNC no coincide; borrado"
+  fi
+  info "  suma de noVNC correcta"
+  rm -rf "${NOVNC}"; mkdir -p "${NOVNC}"
+  bsdtar -xf "$f" -C "${NOVNC}" --strip-components 1 || error "no se pudo extraer noVNC"
+  printf '%s\n' "${NOVNC_VERSION}" >"${NOVNC}/.version"
 }
 
 listo() {
@@ -210,6 +247,28 @@ EOF
   local sistema="unix:path=$tmp/sin-bus-del-sistema"
   [[ $bus_sis -eq 1 ]] && sistema="unix:path=/run/dbus/system_bus_socket"
 
+  # «banco ver»: cuando el visor esté listo, se abre el navegador del
+  # desarrollador (fuera de la burbuja: es su escritorio, sea cual sea)
+  local vigia=""
+  if [[ -n "${VER_URL:-}" ]]; then
+    ( for _ in $(seq 1 120); do
+        [[ -e "$tmp/vnc-listo" ]] && break; sleep 0.5
+      done
+      [[ -e "$tmp/vnc-listo" ]] || exit 0
+      echo
+      info "${V}visor listo${F}: ${N}${VER_URL}${F}"
+      [[ -n "${VER_NOTA:-}" ]] && info "${VER_NOTA}"
+      info "termina al cerrar la app o con ${N}Ctrl+C${F}"
+      if [[ "${VER_NAVEGADOR:-0}" == 1 ]] && command -v xdg-open >/dev/null &&
+         [[ -n "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ]]; then
+        xdg-open "${VER_URL}" >/dev/null 2>&1 &
+      fi ) &
+    vigia=$!
+  fi
+  # Ctrl+C llega a todo lo de dentro (que se cierra solo); aquí solo se
+  # ignora para que la limpieza de abajo se haga siempre.
+  trap ':' INT
+
   info "ejecutando ${N}${nombre}${F} en ${comp} ${res} (máx. ${tiempo} s)..."
   # env -i: la burbuja empieza sin ninguna variable de la sesión real (así no
   # puede heredar WAYLAND_DISPLAY, XDG_DATA_HOME, DBUS_SESSION_BUS_ADDRESS...).
@@ -227,13 +286,15 @@ EOF
     QT_FORCE_STDERR_LOGGING=1 TITAN_DESDE_GREETD=1 \
     PYTHONPATH="${BANCO}/lib" PYTHONDONTWRITEBYTECODE=1 \
     BANCO_RAIZ="$RAIZ" BANCO_APPS="$APPS_BUILD" BANCO_RESULTADOS="$salida" \
-    BANCO_COMPOSITOR="$comp" BANCO_RES="$res" \
+    BANCO_COMPOSITOR="$comp" BANCO_RES="$res" BANCO_NOVNC="${NOVNC}" \
     dbus-run-session -- bash -c "
       $compositor >'$salida/compositor.log' 2>&1 & C=\$!
       i=0
       while [ ! -e '$tmp/fin' ] && [ \$i -lt $((tiempo * 2)) ] && kill -0 \$C 2>/dev/null; do sleep 0.5; i=\$((i+1)); done
       kill \$C 2>/dev/null; sleep 0.5" 2>/dev/null
 
+  trap - INT
+  [[ -n "$vigia" ]] && kill "$vigia" 2>/dev/null
   local codigo=2
   if [[ -f "$tmp/fin" ]]; then codigo="$(cat "$tmp/codigo" 2>/dev/null || echo 1)"; fi
   [[ -f "$tmp/falsos.log" ]] && cp "$tmp/falsos.log" "$salida/"
@@ -286,6 +347,98 @@ foto("$app")
 comprobar(app.vivo(), "$app sigue abierta tras arrancar")
 EOF
     burbuja "$tmp_py" "abrir-$app" "${resto[@]}"; c=$?
+    rm -f "$tmp_py"; exit $c ;;
+  ver)
+    [[ $# -ge 1 && "$1" != -* ]] || error "uso: banco ver <app> [--vnc] [--teclado latam] [--sin-navegador] [opciones]"
+    listo; app="$1"; shift
+    [[ "$app" =~ ^[a-z0-9-]+$ ]] || error "nombre de app no válido: $app"
+    [[ -x "${WF}/usr/bin/wayvnc" ]] || error "falta wayvnc en el banco; ejecuta: banco preparar"
+    [[ -d "${RAIZ}/apps/$app" ]] && compilar "$app"
+    web=1; navegador=1; teclado=""; resto=(); tiempo_dado=0
+    while [[ $# -gt 0 ]]; do
+      case "$1" in
+        --vnc) web=0 ;;
+        --sin-navegador) navegador=0 ;;
+        --teclado) teclado="$2"; shift ;;
+        --tiempo) tiempo_dado=1; resto+=("$1" "$2"); shift ;;
+        --labwc) error "«ver» necesita Wayfire (labwc no deja manejar la sesión desde fuera)" ;;
+        *) resto+=("$1") ;;
+      esac
+      shift
+    done
+    [[ $tiempo_dado == 1 ]] || resto+=(--tiempo 3600)   # una hora; --tiempo para más
+    if [[ -z "$teclado" ]]; then   # el del equipo del desarrollador
+      teclado="$(localectl status 2>/dev/null | sed -n 's/.*X11 Layout: *\([a-z]*\).*/\1/p' | head -n 1)"
+      [[ -n "$teclado" ]] || teclado=us
+    fi
+    [[ "$teclado" =~ ^[a-z]+(-[a-z0-9_]+)?$ ]] || error "--teclado no válido: $teclado (p. ej. latam, es, us)"
+    if [[ $web == 1 && ! -f "${NOVNC}/vnc.html" ]]; then
+      preparar_novnc
+      [[ -f "${NOVNC}/vnc.html" ]] || error "falta noVNC; usa --vnc con tu propio cliente"
+    fi
+    # Puertos libres solo en 127.0.0.1 (nadie de la red puede conectarse)
+    read -r p_vnc p_web < <(python3 -c '
+import socket
+def libre(desde):
+    for p in range(desde, desde + 100):
+        s = socket.socket()
+        try:
+            s.bind(("127.0.0.1", p))
+            return p
+        except OSError:
+            pass
+        finally:
+            s.close()
+print(libre(5900), libre(6080))')
+    if [[ $web == 1 ]]; then
+      export VER_URL="http://127.0.0.1:${p_web}/vnc.html?host=127.0.0.1&port=${p_web}&path=websockify&autoconnect=1&reconnect=1&resize=scale&show_dot=1"
+      export VER_NOTA="también con tu cliente VNC en 127.0.0.1:${p_vnc}. Desde otro equipo: ssh -L ${p_web}:127.0.0.1:${p_web} este-equipo y abre el mismo enlace"
+    else
+      export VER_URL="vnc://127.0.0.1:${p_vnc}"
+      export VER_NOTA="conecta tu cliente VNC (TigerVNC, Remmina, RealVNC...) a 127.0.0.1, puerto ${p_vnc}, sin contraseña"
+      navegador=0
+    fi
+    export VER_NAVEGADOR=$navegador
+    py_web=False; [[ $web == 1 ]] && py_web=True
+    tmp_py="$(mktemp "${TMPDIR:-/tmp}/banco-ver.XXXXXX.py")"
+    cat >"$tmp_py" <<FINPY
+"""Ver $app en directo por VNC."""
+import os, subprocess, sys, time
+from banco import *
+
+app = abrir("$app")
+registrar("ventana en %s,%s (%sx%s)" % (app.ventana["x"], app.ventana["y"], app.ventana["ancho"], app.ventana["alto"]))
+log = open(os.path.join(os.environ["BANCO_RESULTADOS"], "wayvnc.log"), "w")
+vnc_args = ["${WF}/usr/bin/wayvnc", "--render-cursor", "--keyboard", "$teclado", "--output", "HEADLESS-1",
+            "--max-fps", "30", "-v", "127.0.0.1", "$p_vnc"]
+vnc = subprocess.Popen(vnc_args, stdout=log, stderr=subprocess.STDOUT)
+procesos = [vnc]
+if $py_web:
+    # noVNC y el WebSocket en un puerto (lib/puente_vnc.py): el --websocket
+    # de wayvnc se cae al conectar el primer cliente
+    procesos.append(subprocess.Popen([sys.executable, os.path.join("${BANCO}", "lib", "puente_vnc.py"),
+                                      "$p_web", os.environ["BANCO_NOVNC"], "$p_vnc"],
+                                     stdout=log, stderr=subprocess.STDOUT))
+time.sleep(1)
+comprobar(vnc.poll() is None, "wayvnc escuchando en 127.0.0.1:$p_vnc")
+if $py_web:
+    comprobar(procesos[-1].poll() is None, "visor web en http://127.0.0.1:$p_web")
+if vnc.poll() is None:
+    open(os.path.join(os.environ["XDG_RUNTIME_DIR"], "vnc-listo"), "w").close()
+    try:
+        while app.vivo() and vnc.poll() is None:
+            time.sleep(0.5)
+        registrar("la app se cerró: fin" if not app.vivo() else "wayvnc terminó: fin")
+    except KeyboardInterrupt:
+        registrar("Ctrl+C: fin")
+    try:
+        foto("al-terminar")
+    except Exception:
+        pass
+for p in procesos:
+    p.terminate()
+FINPY
+    burbuja "$tmp_py" "ver-$app" "${resto[@]}"; c=$?
     rm -f "$tmp_py"; exit $c ;;
   nueva)
     [[ $# -ge 1 ]] || error "uso: banco nueva <nombre>"

@@ -9,6 +9,15 @@ un equipo con `inti-os 2.0.N` tiene todo lo de esta lista hasta la 2.0.N.
 Los saltos grandes (escritorio nuevo, cambios que se notan mucho) suben
 `INTI_VERSION` (2.0 → 2.1 → 3.0); el resto solo sube N.
 
+## 2.0.137 — 2026-12-08
+- Banco de pruebas: nueva orden `pruebas/banco/banco ver <app>`. Abre la app
+  en la burbuja aislada y la muestra en directo en el navegador, para
+  manejarla con el ratón y el teclado propios, en cualquier escritorio
+  (Hyprland, GNOME, KDE, X11) o desde otro equipo por SSH. Con `--vnc` sirve
+  cualquier cliente VNC. Todo escucha solo en 127.0.0.1. `banco preparar`
+  descarga wayvnc (firma comprobada) y el visor web noVNC 1.7.0 (suma
+  SHA-256 fijada).
+
 ## 2.0.136 — 2026-12-07
 - Actualizaciones de Inti: la ISO del 5 de diciembre salió sin la clave de
   Inti y con el repositorio [inti] desactivado, así que lo instalado con ella
