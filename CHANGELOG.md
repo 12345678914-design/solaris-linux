@@ -9,6 +9,14 @@ un equipo con `inti-os 2.0.N` tiene todo lo de esta lista hasta la 2.0.N.
 Los saltos grandes (escritorio nuevo, cambios que se notan mucho) suben
 `INTI_VERSION` (2.0 → 2.1 → 3.0); el resto solo sube N.
 
+## 2.0.141 — 2026-12-08
+- `make pacman` instala también lo que necesita el banco de pruebas (lista
+  `BANCO_DEPS`): grim, python, python-pillow, curl, libarchive, gnupg, dbus,
+  xdg-utils y las bibliotecas con que se ejecutan Wayfire, labwc y wayvnc
+  (cairo, pango, libinput, seatd, libliftoff, gnutls, ffmpeg, mesa...).
+  Wayfire, labwc y wayvnc siguen sin instalarse: los descarga
+  `make banco-preparar`.
+
 ## 2.0.140 — 2026-12-08
 - Banco de pruebas: `banco ver` ya conecta en Firefox. noVNC mostraba
   «Failed to connect to server» porque el puente respondía al WebSocket con

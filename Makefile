@@ -42,6 +42,48 @@ PACMAN_DEPS := \
 	qemu-desktop \
 	edk2-ovmf
 
+# Banco de pruebas (pruebas/banco/banco, incluido «banco ver»). Wayfire, labwc
+# y wayvnc NO se instalan: «banco preparar» los descarga aparte. Pero se
+# ejecutan con las bibliotecas del equipo, que son estas.
+BANCO_DEPS := \
+	grim \
+	python \
+	python-pillow \
+	curl \
+	libarchive \
+	gnupg \
+	dbus \
+	xdg-utils \
+	cairo \
+	pango \
+	librsvg \
+	glib2 \
+	gnutls \
+	nettle \
+	jansson \
+	yyjson \
+	libdrm \
+	libevdev \
+	libinput \
+	libxkbcommon \
+	libxml2 \
+	libjpeg-turbo \
+	libpng \
+	lcms2 \
+	libdisplay-info \
+	libliftoff \
+	seatd \
+	systemd-libs \
+	pixman \
+	mesa \
+	vulkan-icd-loader \
+	ffmpeg \
+	libxcb \
+	xcb-util-errors \
+	xcb-util-renderutil \
+	xcb-util-wm \
+	noto-fonts
+
 .PHONY: all help pacman deps apps repo-inti publicar-inti clave-inti apps/titan-shell apps/titan-finder apps/titan-fotos apps/titan-musica apps/titan-terminal apps/titan-cli apps/titan-desktop apps/titan-panel apps/titan-ligero apps/titan-acerca apps/titan-settings apps/titan-calc apps/titan-monitor apps/titan-bienvenida apps/titan-calendar apps/titan-clock apps/titan-video apps/titan-greeter apps/titan-polkit apps/titan-installer apps/wayfire-titan build run run-software qemu qemu-gl qemu-vmware screenshot iso clean banco banco-preparar
 
 all: apps
@@ -51,7 +93,7 @@ help:
 	@echo " Titan Linux - Development & Build System"
 	@echo "============================================"
 	@echo ""
-	@echo "  make pacman       -> Instalar paquetes necesarios para compilar"
+	@echo "  make pacman       -> Instalar paquetes para compilar y para el banco de pruebas"
 	@echo "  make deps         -> Alias de make pacman"
 	@echo "  make apps         -> Compilar todas las aplicaciones (Qt y Rust)"
 	@echo "  make build        -> Alias de make apps"
@@ -75,7 +117,8 @@ banco:
 
 pacman:
 	@echo "Instalando paquetes de Arch/CachyOS necesarios para compilar Titan Linux..."
-	sudo pacman -S --needed $(PACMAN_DEPS)
+	sudo pacman -S --needed $(PACMAN_DEPS) $(BANCO_DEPS)
+	@echo "Para el banco de pruebas falta un paso, sin sudo: make banco-preparar"
 
 deps: pacman
 

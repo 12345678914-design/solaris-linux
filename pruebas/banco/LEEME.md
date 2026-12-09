@@ -192,8 +192,10 @@ Para eso: la ISO en QEMU (`make iso`, `make qemu` y `verify/`) o un equipo real.
 
 ## Requisitos
 
-Arch Linux o derivado (CachyOS) con `grim`, `python`, `qt6-base`, `curl` y
-`libarchive`. Para `ver`, un navegador cualquiera. `python-pillow` es opcional (lo usa `cambio()`). `banco preparar`
+Arch Linux o derivado (CachyOS). `make pacman` instala todo lo necesario
+(lista `BANCO_DEPS` del Makefile: `grim`, `python`, `curl`, `libarchive` y las
+bibliotecas con las que se ejecutan Wayfire, labwc y wayvnc). Para `ver`, un
+navegador cualquiera. `python-pillow` es opcional (lo usa `cambio()`). `banco preparar`
 descarga Wayfire, wf-config, wlroots, labwc y wayvnc de los repositorios que tenga
 configurados pacman, comprueba sus firmas con el anillo de claves de pacman y
 los extrae en `build/banco/wf/`. **No instala nada en el sistema ni usa root.**
