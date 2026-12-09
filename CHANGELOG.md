@@ -9,6 +9,12 @@ un equipo con `inti-os 2.0.N` tiene todo lo de esta lista hasta la 2.0.N.
 Los saltos grandes (escritorio nuevo, cambios que se notan mucho) suben
 `INTI_VERSION` (2.0 → 2.1 → 3.0); el resto solo sube N.
 
+## 2.0.139 — 2026-12-08
+- build-iso.sh: al terminar (bien o con error) devuelve al dueño del
+  proyecto los archivos que quedaron de root en apps/ al compilar las apps
+  con sudo. Antes, después de `make iso` el `make` normal fallaba, por
+  ejemplo en titan-ligero con «Failure to open file: .../build/Makefile».
+
 ## 2.0.138 — 2026-12-08
 - Makefile: `sudo make` (o `sudo make apps`) se detiene con un aviso claro.
   Antes compilaba como root: titan-cli fallaba («rustup could not choose a

@@ -254,6 +254,19 @@ fi
 rm -f -- "${OUT_DIR}"/*.iso "${OUT_DIR}"/*.iso.sha256
 mkdir -p -- "${OUT_DIR}" "${WORK_DIR}" "${REPO_DIR}"
 
+# Las apps se compilan como root (make iso usa sudo): sus .o, Makefile y
+# build/ quedarían de root y el siguiente «make» sin sudo no podría
+# sobrescribirlos. Al salir (bien o mal) se devuelven al dueño del proyecto.
+# Solo se tocan los archivos de root dentro de apps/.
+devolver_apps() {
+  [[ "$(id -u)" -eq 0 ]] || return 0
+  local dueno
+  dueno="$(stat -c %U:%G "${DISTRO}")"
+  [[ "${dueno%%:*}" == "root" ]] && return 0
+  chown -R --from=root "${dueno}" "${DISTRO}/apps" 2>/dev/null || true
+}
+trap devolver_apps EXIT
+
 # ------------------------------------------------------------- 2. app 'titan' --
 
 install -d -m 0755 "${PROFILE}/airootfs/usr/local/bin"
@@ -878,7 +891,7 @@ fi
 # Con 'trap', no con un kill al final: si el build falla a mitad (por ejemplo en
 # un check de customize_airootfs.sh) el script se va por 'set -e' y sin esto
 # el latido se queda escribiendo en el log del build siguiente.
-trap '[[ "${latido:-0}" != 0 ]] && kill "${latido}" 2>/dev/null; rm -rf "${FIND_WRAPPER_DIR:-}" 2>/dev/null; true' EXIT
+trap '[[ "${latido:-0}" != 0 ]] && kill "${latido}" 2>/dev/null; rm -rf "${FIND_WRAPPER_DIR:-}" 2>/dev/null; devolver_apps; true' EXIT
 
 # Como root, el _unshare de mkarchiso no aisla nada: los montajes de pacstrap y
 # arch-chroot se ven en todo el sistema (udisks, gvfs...) y pueden quedarse
