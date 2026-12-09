@@ -7,10 +7,11 @@ hardware.
 Abre un Wayfire sin pantalla dentro de una «burbuja», lanza ahí la app, la
 maneja con un ratón y un teclado simulados y guarda capturas y resultados.
 
-## Empezar (3 órdenes)
+## Empezar
 
 ```bash
-pruebas/banco/banco preparar            # una sola vez: descarga Wayfire (sin instalar nada)
+make pacman                             # una sola vez: dependencias (pide contraseña)
+pruebas/banco/banco preparar            # una sola vez, sin sudo: descarga Wayfire (sin instalar nada)
 pruebas/banco/banco abrir titan-calc    # abre una app y saca una captura
 pruebas/banco/banco ultimo              # dónde quedó la captura
 ```

@@ -12,10 +12,27 @@ El proyecto está diseñado para compilarse y mantenerse sobre cualquier sistema
 Ejecuta en la raíz del proyecto:
 
 ```bash
-make deps
+make pacman        # o «make deps»: pide la contraseña para instalar
 ```
 
-*(O de forma directa mediante `pacman`):*
+Instala lo necesario para compilar y también las dependencias del banco de
+pruebas (lista `BANCO_DEPS` del `Makefile`).
+
+### Preparar el banco de pruebas aislado (una sola vez)
+
+```bash
+make banco-preparar    # SIN sudo
+```
+
+Descarga Wayfire, labwc, wayvnc y el visor web noVNC en `build/banco/` sin
+instalarlos en el sistema. Con esto ya puedes probar cualquier app sin tocar tu
+escritorio (ver sección 2).
+
+> **No uses `sudo make`.** Solo `make pacman` y `make iso` necesitan root, y
+> piden la contraseña ellos solos. Compilar con sudo deja archivos de root en
+> `apps/` (ver «Solución a problemas»).
+
+*(O de forma directa mediante `pacman`, solo lo de compilar; lo del banco está en `BANCO_DEPS`):*
 ```bash
 sudo pacman -S --needed \
   base-devel git cmake archiso devtools arch-install-scripts \
@@ -44,6 +61,18 @@ Antes de realizar cambios o compilar la ISO, ejecuta la suite de verificación p
 > **Resultado esperado:**  
 > `Total de pruebas exitosas: 28`  
 > `Total de fallos: 0`
+
+### Probar una app en el banco aislado (sin tocar tu escritorio)
+
+```bash
+pruebas/banco/banco ver titan-finder     # en directo en tu navegador: ratón y teclado
+pruebas/banco/banco abrir titan-calc     # solo una captura
+make banco                               # todas las pruebas automáticas
+```
+
+`ver` funciona en cualquier escritorio (Hyprland, GNOME, KDE, X11) porque usa
+el navegador. Se cierra al cerrar la app o con `Ctrl + C`. Más opciones en
+`pruebas/banco/LEEME.md` o con `pruebas/banco/banco ayuda`.
 
 ---
 
@@ -227,5 +256,19 @@ sudo umount -R /home/isai/Proyectos/build/archiso/x86_64/airootfs/dev 2>/dev/nul
 sudo rm -rf /home/isai/Proyectos/build/archiso
 ```
 
-### 2. Error en tarjeta NVIDIA al arrancar:
+### 2. `make` falla con «Failure to open file», «Permission denied» o «rustup could not choose a version of cargo»:
+Se compiló alguna vez con `sudo make` y quedaron archivos de root en `apps/`
+(root tampoco tiene Rust configurado). Devuélvelos a tu usuario y compila sin sudo:
+```bash
+sudo chown -R "$USER": apps
+make
+```
+`make` ya se niega a compilar con sudo, y `make iso` devuelve los archivos al terminar.
+
+### 3. `banco ver` muestra «Failed to connect to server» en el navegador:
+La pestaña apunta a una sesión que ya terminó (por ejemplo, cerraste la app).
+Ciérrala y vuelve a ejecutar `pruebas/banco/banco ver <app>`. Si pasa al
+abrirla por primera vez, ejecuta `make banco-preparar` otra vez.
+
+### 4. Error en tarjeta NVIDIA al arrancar:
 El sistema ya cuenta con detección automática. En el menú de GRUB simplemente presiona **Enter** en la Opción 1. Si tu portátil es un modelo antiguo problemático, selecciona la **Opción 2: Modo compatibilidad gráfica**.

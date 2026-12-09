@@ -9,6 +9,12 @@ un equipo con `inti-os 2.0.N` tiene todo lo de esta lista hasta la 2.0.N.
 Los saltos grandes (escritorio nuevo, cambios que se notan mucho) suben
 `INTI_VERSION` (2.0 → 2.1 → 3.0); el resto solo sube N.
 
+## 2.0.142 — 2026-12-08
+- INSTRUCCIONES.md: pasos `make pacman` y `make banco-preparar`, cómo probar
+  una app en el banco (`banco ver`) y dos problemas frecuentes nuevos:
+  archivos de root en apps/ tras `sudo make` y «Failed to connect to server»
+  en el visor. El LEEME del banco empieza por `make pacman`.
+
 ## 2.0.141 — 2026-12-08
 - `make pacman` instala también lo que necesita el banco de pruebas (lista
   `BANCO_DEPS`): grim, python, python-pillow, curl, libarchive, gnupg, dbus,
