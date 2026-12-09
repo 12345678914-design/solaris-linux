@@ -5,6 +5,18 @@ SHELL := /bin/bash
 APPS := apps
 DISTRO := $(shell pwd)
 
+# Compilar con «sudo make» deja archivos de root en apps/ (luego «make» normal
+# no puede sobrescribirlos) y root no tiene Rust configurado (titan-cli falla
+# con «rustup could not choose a version of cargo»). Las órdenes que de verdad
+# necesitan root (iso, pacman/deps) piden la contraseña solas.
+ifeq ($(shell id -u),0)
+ifneq ($(filter-out root,$(SUDO_USER)),)
+ifneq ($(filter-out iso pacman deps clean,$(or $(MAKECMDGOALS),all)),)
+$(error No hace falta sudo para compilar. Ejecuta «make $(MAKECMDGOALS)» sin sudo; «make iso» pide la contraseña solo cuando la necesita)
+endif
+endif
+endif
+
 # Paquetes de Arch necesarios para compilar el sistema completo (ISO, kernel y apps Qt)
 PACMAN_DEPS := \
 	base-devel \

@@ -9,6 +9,13 @@ un equipo con `inti-os 2.0.N` tiene todo lo de esta lista hasta la 2.0.N.
 Los saltos grandes (escritorio nuevo, cambios que se notan mucho) suben
 `INTI_VERSION` (2.0 → 2.1 → 3.0); el resto solo sube N.
 
+## 2.0.138 — 2026-12-08
+- Makefile: `sudo make` (o `sudo make apps`) se detiene con un aviso claro.
+  Antes compilaba como root: titan-cli fallaba («rustup could not choose a
+  version of cargo») y dejaba archivos de root en apps/ que luego impedían
+  compilar sin sudo. `make iso` y `make deps` siguen pidiendo la contraseña
+  solos.
+
 ## 2.0.137 — 2026-12-08
 - Banco de pruebas: nueva orden `pruebas/banco/banco ver <app>`. Abre la app
   en la burbuja aislada y la muestra en directo en el navegador, para
