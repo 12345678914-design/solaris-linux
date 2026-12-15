@@ -93,7 +93,7 @@ escribir_identidad() { # RAIZ [ORIGEN]
   # hace la comprobacion) se ve al instante. Menos mal.
   local r="$1"
   local origen="${2:-/usr/lib/os-release}" destino="${r}/usr/lib/os-release"
-  local nombre bonito version version_id color
+  local nombre bonito version version_id color apodo
 
   if [[ ! -r "${origen}" ]]; then
     aviso "el live no trae ${origen}; el sistema instalado no va a poder dizer que es Titan"
@@ -105,6 +105,7 @@ escribir_identidad() { # RAIZ [ORIGEN]
   version="$(sed -n 's/^VERSION=//p' "${origen}" | head -n1)"
   version_id="$(sed -n 's/^VERSION_ID=//p' "${origen}" | head -n1)"
   color="$(sed -n 's/^ANSI_COLOR=//p' "${origen}" | head -n1)"
+  apodo="$(sed -n 's/^VERSION_CODENAME=//p' "${origen}" | head -n1)"
 
   if [[ -z "${nombre}" || -z "${version_id}" ]]; then
     aviso "el os-release del live no trae NAME o VERSION_ID; no se cambia la identidad"
@@ -121,6 +122,7 @@ escribir_identidad() { # RAIZ [ORIGEN]
     printf 'PRETTY_NAME=%s\n' "${bonito}"
     printf 'VERSION_ID=%s\n' "${version_id}"
     printf 'VERSION=%s\n' "${version}"
+    [[ -n "${apodo}" ]] && printf 'VERSION_CODENAME=%s\n' "${apodo}"
     # ID=arch e ID_LIKE=arch se copian tal cual del live, y a proposito: Titan
     # Linux es una derivada de Arch, y los hooks de pacman, los scripts de
     # /etc y el propio systemd toman decisiones leyendo estas dos lineas.
@@ -145,7 +147,7 @@ NAME=${nombre}
 PRETTY_NAME=${bonito}
 VERSION=${version}
 VERSION_ID=${version_id}
-CODENAME=TITAN
+CODENAME=${apodo:-inti-os}
 VARIANT=installed
 ID=titan
 ID_LIKE=arch

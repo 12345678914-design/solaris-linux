@@ -1,0 +1,3 @@
+#!/bin/sh
+# FALSO para el banco
+echo "amixer $*" >> "${XDG_RUNTIME_DIR:-/tmp}/falsos.log"

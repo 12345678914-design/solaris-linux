@@ -1,0 +1,12 @@
+#!/bin/bash
+# FALSO para el banco: no toca la pantalla real. Estado en $XDG_RUNTIME_DIR.
+echo "brightnessctl $*" >> "${XDG_RUNTIME_DIR:-/tmp}/falsos.log"
+dev=fake_backlight; f="${XDG_RUNTIME_DIR:-/tmp}/brillo-$dev"; min=0; val=""
+while [ $# -gt 0 ]; do case "$1" in
+  -d) case "$2" in *kbd*) dev=fake::kbd_backlight;; esac; f="${XDG_RUNTIME_DIR:-/tmp}/brillo-$dev"; shift;;
+  -c) shift;; -n1) min=1;; set) val=$2; shift;; esac; shift; done
+cur=$(cat "$f" 2>/dev/null || echo 60)
+case "$val" in
+  *%+) cur=$((cur + ${val%\%+}));; *%-) cur=$((cur - ${val%\%-}));; *%) cur=${val%\%};; "") ;; *) cur=$val;; esac
+[ $cur -gt 100 ] && cur=100; [ $cur -lt $min ] && cur=$min; echo $cur > "$f"
+echo "$dev,backlight,$cur,$cur%,100"

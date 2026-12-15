@@ -1,6 +1,7 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <RCC>
     <qresource prefix="/">
+        <file>datos/emojis.json</file>
         <file>qml/Shell.qml</file>
         <file>qml/TopBar.qml</file>
         <file>qml/GlassPanel.qml</file>
@@ -11,15 +12,35 @@
         <file>qml/WallpaperPicker.qml</file>
         <file>qml/ControlCenter.qml</file>
         <file>qml/NotificationCenter.qml</file>
+        <file>qml/Calendario.qml</file>
         <file>qml/DynamicIsland.qml</file>
+        <file>qml/Caratula.qml</file>
+        <file>qml/BotonMedio.qml</file>
+        <file>qml/AvisosBloqueo.qml</file>
+        <file>qml/CambiadorVentanas.qml</file>
+        <file>qml/PanelSistema.qml</file>
         <file>qml/WorkspacesView.qml</file>
+        <file>qml/AsistenteAcople.qml</file>
+        <file>qml/CristalLiquido.qml</file>
+        <file>qml/Islas.qml</file>
+        <file>qml/BandejaEmergente.qml</file>
+        <file>qml/GotaEmergente.qml</file>
+        <file>shaders/cristal.frag.qsb</file>
         <file>qml/BootSplash.qml</file>
         <file>qml/LockScreen.qml</file>
         <file>qml/WindowDecorations.qml</file>
         <file>qml/TrafficLights.qml</file>
         <file>qml/ContextMenu.qml</file>
+        <file alias="qml/PanelUsuarios.qml">../titan-greeter/qml/PanelUsuarios.qml</file>
         <file alias="qml/TitanTheme.qml">../titan-theme/qml/TitanTheme.qml</file>
         <file>icons/solaris-logo.png</file>
+        <file>icons/simbolos/apagar.svg</file>
+        <file>icons/simbolos/candado.svg</file>
+        <file>icons/simbolos/flecha.svg</file>
+        <file>icons/simbolos/reiniciar.svg</file>
+        <file>icons/simbolos/reposo.svg</file>
+        <file>icons/simbolos/usuario.svg</file>
+        <file>icons/simbolos/usuarios.svg</file>
         <file>icons/finder.png</file>
         <file>icons/launchpad.png</file>
         <file>icons/terminal.png</file>
@@ -29,6 +50,35 @@
         <file>icons/safari.png</file>
         <file>icons/vscode.png</file>
         <file>icons/trash.png</file>
+        <file>icons/tienda.png</file>
+        <file>icons/bienvenida.png</file>
+        <file>icons/manual.png</file>
+        <file>icons/atajos.png</file>
+        <file>icons/teclado.png</file>
+        <file>icons/informe.png</file>
+        <file>icons/grabar.png</file>
+        <file>icons/instalar.png</file>
+        <file>icons/oscuro/about.png</file>
+        <file>icons/oscuro/atajos.png</file>
+        <file>icons/oscuro/bienvenida.png</file>
+        <file>icons/oscuro/calculator.png</file>
+        <file>icons/oscuro/calendar.png</file>
+        <file>icons/oscuro/clock.png</file>
+        <file>icons/oscuro/finder.png</file>
+        <file>icons/oscuro/grabar.png</file>
+        <file>icons/oscuro/informe.png</file>
+        <file>icons/oscuro/instalar.png</file>
+        <file>icons/oscuro/manual.png</file>
+        <file>icons/oscuro/monitor.png</file>
+        <file>icons/oscuro/music.png</file>
+        <file>icons/oscuro/music-app.png</file>
+        <file>icons/oscuro/pictures.png</file>
+        <file>icons/oscuro/system.png</file>
+        <file>icons/oscuro/teclado.png</file>
+        <file>icons/oscuro/terminal.png</file>
+        <file>icons/oscuro/tienda.png</file>
+        <file>icons/oscuro/trash.png</file>
+        <file>icons/oscuro/video.png</file>
         <file>icons/system.png</file>
         <file>icons/developer.png</file>
         <file>icons/folder.png</file>
@@ -55,6 +105,7 @@
         <file>icons/file-video.png</file>
         <file>icons/file-exec.png</file>
         <file>icons/calculator.png</file>
+        <file>icons/monitor.png</file>
         <file>icons/calendar.png</file>
         <file>icons/clock.png</file>
         <file>icons/video.png</file>

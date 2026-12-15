@@ -28,3 +28,5 @@ HEADERS += \
 RESOURCES += \
     resources.qrc
 
+
+include(../titan-common/inti-version.pri)

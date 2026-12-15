@@ -1,0 +1,19 @@
+#!/bin/bash
+# FALSO para el banco: no toca el audio real.
+echo "wpctl $*" >> "${XDG_RUNTIME_DIR:-/tmp}/falsos.log"
+R=${XDG_RUNTIME_DIR:-/tmp}; cmd=$1; shift; lim=""
+[ "$1" = "-l" ] && { lim=$2; shift 2; }
+dev=$1; k=$( [ "$dev" = "@DEFAULT_AUDIO_SOURCE@" ] && echo micro || echo altavoz )
+v=$(cat $R/vol-$k 2>/dev/null || echo 0.50); m=$(cat $R/mudo-$k 2>/dev/null || echo 0)
+case $cmd in
+  get-volume) printf 'Volume: %s%s\n' "$v" "$([ $m = 1 ] && echo ' [MUTED]')";;
+  set-volume) v=$(python3 -c "
+a='$2';v=$v
+if a.endswith('%+'): v+=float(a[:-2])/100
+elif a.endswith('%-'): v-=float(a[:-2])/100
+else: v=float(a)
+v=max(0,v); l='$lim'
+if l: v=min(float(l),v)
+print('%.2f'%v)"); echo $v > $R/vol-$k;;
+  set-mute) case $2 in toggle) m=$((1-m));; *) m=$2;; esac; echo $m > $R/mudo-$k;;
+esac

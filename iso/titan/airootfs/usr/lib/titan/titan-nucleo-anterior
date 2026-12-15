@@ -1,0 +1,99 @@
+#!/bin/bash
+# Núcleo anterior de Inti OS, como hace Fedora: al actualizar linux-titanlinux
+# se guarda el núcleo que había (y sus módulos), y el menú de arranque ofrece
+# «Inti OS (núcleo anterior X)». Si el núcleo nuevo falla con alguna tarjeta o
+# driver, se elige ese en GRUB y el equipo sigue funcionando.
+#
+# Lo llaman los ganchos de pacman (como root, durante la actualización):
+#   antes    PreTransaction: copia núcleo, initramfs y módulos a un sitio aparte
+#   despues  PostTransaction: si la versión cambió, ese pasa a ser el anterior
+#            (el de antes se borra: solo se guarda uno) y se rehace grub.cfg
+# Solo trabaja con rutas fijas; no recibe nada de fuera.
+set -u
+export LC_ALL=C
+
+PAQUETE=linux-titanlinux
+NUCLEO=/boot/vmlinuz-linux-titanlinux
+IMAGEN=/boot/initramfs-linux-titanlinux.img
+ANTERIOR=/boot/inti-anterior          # vmlinuz, initramfs.img, version
+PREPARADO=/boot/inti-anterior.nuevo
+MODULOS=/usr/lib/modules
+COPIA_MODULOS=/usr/lib/modules/.inti-anterior
+
+dilo() { echo "==> $*"; }
+
+# En el USB en vivo no hay nada que guardar
+[ -d /run/archiso ] && exit 0
+[ "$(id -u)" -eq 0 ] || exit 0
+
+version_instalada() {   # versión de los módulos del paquete instalado ahora
+    pacman -Qlq "$PAQUETE" 2>/dev/null | sed -n "s|^$MODULOS/\([^/]*\)/vmlinuz$|\1|p" | head -n1
+}
+
+libre_kb() { df -Pk "$1" 2>/dev/null | awk 'NR == 2 { print $4 }'; }
+tam_kb() { du -sk "$@" 2>/dev/null | awk '{ s += $1 } END { print s + 0 }'; }
+
+antes() {
+    rm -rf "$PREPARADO" "$COPIA_MODULOS"
+    local v
+    v="$(version_instalada)"
+    [ -n "$v" ] && [ -f "$NUCLEO" ] && [ -f "$IMAGEN" ] && [ -d "$MODULOS/$v" ] || exit 0
+    # Sitio: con /boot o la raíz casi llenos no se guarda (el núcleo nuevo
+    # es lo importante); se avisa y sigue.
+    local hace_falta
+    hace_falta=$(( $(tam_kb "$NUCLEO" "$IMAGEN") * 2 + 20480 ))
+    if [ "$(libre_kb /boot)" -lt "$hace_falta" ] ||
+       [ "$(libre_kb $MODULOS)" -lt $(( $(tam_kb "$MODULOS/$v") + 102400 )) ]; then
+        dilo "No hay sitio para guardar el núcleo anterior: se actualiza sin copia"
+        exit 0
+    fi
+    mkdir -p "$PREPARADO" &&
+        cp -f "$NUCLEO" "$PREPARADO/vmlinuz" &&
+        cp -f "$IMAGEN" "$PREPARADO/initramfs.img" &&
+        printf '%s\n' "$v" > "$PREPARADO/version" &&
+        cp -a "$MODULOS/$v" "$COPIA_MODULOS" || {
+            rm -rf "$PREPARADO" "$COPIA_MODULOS"
+            dilo "No se pudo guardar el núcleo anterior: se actualiza sin copia"
+            exit 0
+        }
+}
+
+despues() {
+    [ -f "$PREPARADO/version" ] || exit 0
+    local viejo nuevo previo
+    viejo="$(cat "$PREPARADO/version")"
+    nuevo="$(version_instalada)"
+    if [ -z "$nuevo" ] || [ "$nuevo" = "$viejo" ]; then
+        # Reinstalación de la misma versión: se queda el anterior que hubiera
+        rm -rf "$PREPARADO" "$COPIA_MODULOS"
+        exit 0
+    fi
+    # Solo se guarda uno: el anterior de antes se va (sus módulos también,
+    # salvo que sean los del núcleo en marcha o de algún paquete)
+    previo="$(cat "$ANTERIOR/version" 2>/dev/null || true)"
+    if [ -n "$previo" ] && [ "$previo" != "$viejo" ] && [ "$previo" != "$nuevo" ] &&
+       [ "$previo" != "$(uname -r)" ] && [ -d "$MODULOS/$previo" ] &&
+       ! pacman -Qoq "$MODULOS/$previo" >/dev/null 2>&1; then
+        rm -rf "${MODULOS:?}/$previo"
+    fi
+    rm -rf "$ANTERIOR"
+    mv "$PREPARADO" "$ANTERIOR"
+    # pacman ha borrado los módulos de la versión vieja: vuelven a su sitio
+    if [ ! -d "$MODULOS/$viejo" ] && [ -d "$COPIA_MODULOS" ]; then
+        mv "$COPIA_MODULOS" "$MODULOS/$viejo"
+    else
+        rm -rf "$COPIA_MODULOS"
+    fi
+    dilo "Núcleo anterior guardado ($viejo): se puede elegir en el menú de arranque"
+    if command -v grub-mkconfig >/dev/null && [ -f /boot/grub/grub.cfg ]; then
+        grub-mkconfig -o /boot/grub/grub.cfg >/dev/null 2>&1 ||
+            dilo "AVISO: no se pudo rehacer el menú de arranque (grub-mkconfig)"
+    fi
+}
+
+case "${1:-}" in
+    antes) antes ;;
+    despues) despues ;;
+    *) echo "uso: $0 antes|despues" >&2; exit 2 ;;
+esac
+exit 0

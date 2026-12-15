@@ -38,6 +38,32 @@ QtObject {
         }
     }
 
+    // 2b. Escritorio «islas» (cristal líquido): Buscar y avisos a la izquierda,
+    // bandeja, panel de control, reloj y mostrar escritorio a la derecha
+    property var islasWin: Window {
+        objectName: "islasWindow"
+        visible: false
+        width: Screen.width
+        height: 300
+        color: "transparent"
+        flags: Qt.FramelessWindowHint
+
+        Islas { id: islas }
+    }
+
+    // 2c. Desglose del ⌃ de las islas (apps en segundo plano y sus menús):
+    // pantalla completa para que un clic fuera o Esc lo cierren
+    property var bandejaWin: Window {
+        objectName: "bandejaWindow"
+        visible: false
+        width: Screen.width
+        height: Screen.height
+        color: "transparent"
+        flags: Qt.FramelessWindowHint
+
+        BandejaEmergente { chevronX: islas.chevronCentroX }
+    }
+
     // 3. Lanzador Launchpad / Spotlight sobre capa Overlay translúcida
     property var launcherWin: Window {
         objectName: "launcherWindow"
@@ -177,7 +203,7 @@ QtObject {
                         width: 110
                         height: 32
                         radius: 8
-                        color: "#0071e3"
+                        color: (typeof titanThemeManager !== "undefined" ? titanThemeManager.accent : "#0071e3")
 
                         Text {
                             anchors.centerIn: parent
@@ -212,16 +238,26 @@ QtObject {
             onClicked: shellBackend.closeControlCenter()
         }
 
+        // Con islas: gota de cristal que baja hasta Wi-Fi/Bluetooth/batería
+        GotaEmergente {
+            panel: controlCenter
+            visible: controlCenter.desdeAbajo && controlCenter.visible && controlCenter.opacity > 0.01
+            talloX: controlCenter.width - 165
+        }
         ControlCenter {
             id: controlCenter
-            anchors.top: parent.top
+            readonly property bool desdeAbajo: { prefs.version; return prefs.b("Escritorio/islas") }
+            sinFondo: desdeAbajo
+            anchors.top: desdeAbajo ? undefined : parent.top
+            anchors.bottom: desdeAbajo ? parent.bottom : undefined
             anchors.topMargin: 34
+            anchors.bottomMargin: { prefs.version; return Math.max(28, Math.min(64, prefs.i("Dock/tamano"))) + 22 + 8 + 14 }
             anchors.right: parent.right
-            anchors.rightMargin: 12
+            anchors.rightMargin: desdeAbajo ? 14 : 12
             visible: shellBackend.controlCenterVisible
             scale: shellBackend.controlCenterVisible ? 1.0 : 0.94
             opacity: shellBackend.controlCenterVisible ? 1.0 : 0.0
-            transformOrigin: Item.TopRight
+            transformOrigin: desdeAbajo ? Item.BottomRight : Item.TopRight
 
             Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack; easing.overshoot: 1.05 } }
             Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
@@ -247,16 +283,28 @@ QtObject {
             onClicked: shellBackend.closeNotificationCenter()
         }
 
+        GotaEmergente {
+            panel: notifCenter
+            visible: notifCenter.desdeAbajo && notifCenter.visible && notifCenter.opacity > 0.01
+            talloX: { prefs.version; return 210 + 10 + (Math.max(28, Math.min(64, prefs.i("Dock/tamano"))) + 22) / 2 }
+        }
         NotificationCenter {
             id: notifCenter
-            anchors.top: parent.top
+            // Con islas, sale de la campana de abajo a la izquierda
+            readonly property bool desdeAbajo: { prefs.version; return prefs.b("Escritorio/islas") }
+            sinFondo: desdeAbajo
+            anchors.top: desdeAbajo ? undefined : parent.top
+            anchors.bottom: desdeAbajo ? parent.bottom : undefined
             anchors.topMargin: 34
-            anchors.right: parent.right
+            anchors.bottomMargin: { prefs.version; return Math.max(28, Math.min(64, prefs.i("Dock/tamano"))) + 22 + 8 + 14 }
+            anchors.right: desdeAbajo ? undefined : parent.right
+            anchors.left: desdeAbajo ? parent.left : undefined
             anchors.rightMargin: 12
+            anchors.leftMargin: 14
             visible: shellBackend.notificationCenterVisible
             scale: shellBackend.notificationCenterVisible ? 1.0 : 0.94
             opacity: shellBackend.notificationCenterVisible ? 1.0 : 0.0
-            transformOrigin: Item.TopRight
+            transformOrigin: desdeAbajo ? Item.BottomLeft : Item.TopRight
 
             Behavior on scale { NumberAnimation { duration: 180; easing.type: Easing.OutBack; easing.overshoot: 1.05 } }
             Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
@@ -272,19 +320,206 @@ QtObject {
     property var dynamicIslandWin: Window {
         objectName: "dynamicIslandWindow"
         visible: false
-        width: Screen.width
-        height: 130
+        id: ventanaIsla
+        // Del tamaño de la isla, para no tapar ni robar clics a las ventanas
+        // de debajo. Antes seguía cada fotograma de la animación (unos 60
+        // cambios de tamaño de la superficie Wayland por transición): ahora
+        // crece de una vez al tamaño final y solo encoge cuando la animación
+        // ha terminado. (Una máscara de entrada con ventana fija no sirve:
+        // su commit a mitad de animación deja a Qt sin frame callback.)
+        property real anchoV: 40
+        property real altoV: 28
+        width: anchoV
+        height: altoV
         color: "transparent"
         flags: Qt.FramelessWindowHint
 
+        function ajustar() {
+            var w = Math.ceil(Math.max(isla.anchoObjetivo, isla.width)) + 16
+            var h = Math.ceil(Math.max(isla.altoObjetivo, isla.height)) + 8
+            var quieta = Math.abs(isla.width - isla.anchoObjetivo) < 1 && Math.abs(isla.height - isla.altoObjetivo) < 1
+            if (w > anchoV || quieta) anchoV = Math.max(40, w)
+            if (h > altoV || quieta) altoV = Math.max(28, h)
+        }
+        Connections {
+            target: isla
+            function onAnchoObjetivoChanged() { ventanaIsla.ajustar() }
+            function onAltoObjetivoChanged() { ventanaIsla.ajustar() }
+            function onWidthChanged() { ventanaIsla.ajustar() }
+            function onHeightChanged() { ventanaIsla.ajustar() }
+        }
+
+        // Sobre la barra superior (28 px): en reposo cabe dentro de ella.
         DynamicIsland {
+            id: isla
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
-            anchors.topMargin: 4
+            anchors.topMargin: 2
         }
     }
 
-    // 11. Sistema de Escritorios / Mission Control (Hot Corner superior derecho)
+    // Alt+Tab: a qué app se cambia (CambiadorVentanas.qml)
+    // Indicador "abriendo…" junto al puntero para las apps que no están en el
+    // Dock (ColaApps lo enseña, lo mueve y lo quita al salir la ventana).
+    property var cursorWin: Window {
+        objectName: "cursorWindow"
+        visible: false
+        width: 34
+        height: 34
+        color: "transparent"
+        flags: Qt.FramelessWindowHint | Qt.WindowTransparentForInput
+        Item {
+            anchors.fill: parent
+            Rectangle {
+                anchors.fill: parent
+                radius: width / 2
+                color: Qt.rgba(0.08, 0.08, 0.10, 0.72)
+            }
+            Image {
+                anchors.centerIn: parent
+                width: 18
+                height: 18
+                sourceSize: Qt.size(36, 36)
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                source: {
+                    var ic = colaApps.icono
+                    if (!ic) return ""
+                    if (ic.charAt(0) === "/") return "file://" + ic
+                    return (ic.indexOf("://") !== -1 || ic.indexOf("qrc:") === 0) ? ic : ""
+                }
+            }
+            // Arco que gira (RotationAnimator va en el hilo de dibujo: barato)
+            Canvas {
+                id: arco
+                anchors.fill: parent
+                anchors.margins: 2
+                onPaint: {
+                    var c = getContext("2d")
+                    c.reset()
+                    c.lineWidth = 2.5
+                    c.lineCap = "round"
+                    c.strokeStyle = "#ffffff"
+                    c.beginPath()
+                    c.arc(width / 2, height / 2, width / 2 - 2, 0, Math.PI * 1.4)
+                    c.stroke()
+                }
+                RotationAnimator on rotation {
+                    from: 0; to: 360
+                    duration: 900
+                    loops: Animation.Infinite
+                    running: shellRoot.cursorWin.visible
+                }
+            }
+        }
+    }
+
+    property var cambiadorWin: Window {
+        objectName: "cambiadorWindow"
+        visible: false
+        width: Screen.width
+        height: Screen.height
+        color: "transparent"
+        flags: Qt.FramelessWindowHint
+        onActiveChanged: if (active) cambiadorVentanas.conTeclado = true
+        CambiadorVentanas { id: cambiadorVentanas }
+    }
+
+    // Ctrl+Alt+Supr, Win+V (portapapeles), Win+. (emojis), Win+F1 (atajos)
+    property var panelSistemaWin: Window {
+        objectName: "panelSistemaWindow"
+        visible: false
+        width: Screen.width
+        height: Screen.height
+        color: "transparent"
+        flags: Qt.FramelessWindowHint
+        PanelSistema { }
+    }
+
+    // Calendario del mes: se abre al pulsar la fecha de la barra
+    property var calendarioWin: Window {
+        objectName: "calendarioWindow"
+        visible: false
+        width: Screen.width
+        height: Screen.height
+        color: "transparent"
+        flags: Qt.FramelessWindowHint
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: shellBackend.closeCalendario()
+        }
+        GotaEmergente {
+            panel: calendario
+            visible: calendario.desdeAbajo && calendario.visible && calendario.opacity > 0.01
+            talloX: calendario.width - 68
+        }
+        Calendario {
+            id: calendario
+            readonly property bool desdeAbajo: { prefs.version; return prefs.b("Escritorio/islas") }
+            sinFondo: desdeAbajo
+            anchors.top: desdeAbajo ? undefined : parent.top
+            anchors.bottom: desdeAbajo ? parent.bottom : undefined
+            anchors.topMargin: 34
+            anchors.bottomMargin: { prefs.version; return Math.max(28, Math.min(64, prefs.i("Dock/tamano"))) + 22 + 8 + 14 }
+            anchors.right: parent.right
+            anchors.rightMargin: desdeAbajo ? 14 : 12
+            abierto: shellBackend.calendarioVisible
+        }
+        Item {
+            focus: true
+            Keys.onEscapePressed: shellBackend.closeCalendario()
+        }
+    }
+
+    // Esquina inferior derecha: dejar el ratón 2 s abre los escritorios.
+    // Un cuarto de círculo crece mientras tanto, para que se vea que va a pasar.
+    property var esquinaWin: Window {
+        objectName: "esquinaWindow"
+        visible: false
+        width: 16
+        height: 16
+        color: "transparent"
+        flags: Qt.FramelessWindowHint
+
+        MouseArea {
+            id: zonaEsquina
+            anchors.fill: parent
+            hoverEnabled: true
+            property real progreso: 0
+            onContainsMouseChanged: {
+                if (containsMouse) { animEsquina.restart() }
+                else { animEsquina.stop(); progreso = 0 }
+            }
+            NumberAnimation {
+                id: animEsquina
+                target: zonaEsquina; property: "progreso"
+                from: 0; to: 1; duration: 2000
+                onFinished: if (zonaEsquina.containsMouse) {
+                    zonaEsquina.progreso = 0
+                    shellBackend.workspacesVisible = true
+                }
+            }
+            onProgresoChanged: dibujo.requestPaint()
+            Canvas {
+                id: dibujo
+                anchors.fill: parent
+                onPaint: {
+                    var ctx = getContext("2d")
+                    ctx.reset()
+                    if (zonaEsquina.progreso <= 0) return
+                    ctx.fillStyle = Qt.rgba(0.04, 0.52, 1.0, 0.25 + 0.5 * zonaEsquina.progreso)
+                    ctx.beginPath()
+                    ctx.moveTo(width, height)
+                    ctx.arc(width, height, width * zonaEsquina.progreso, Math.PI, Math.PI * 1.5)
+                    ctx.closePath()
+                    ctx.fill()
+                }
+            }
+        }
+    }
+
+    // 11. Sistema de Escritorios / Mission Control (esquina inferior derecha)
     property var workspacesWin: Window {
         objectName: "workspacesWindow"
         visible: false
@@ -294,6 +529,20 @@ QtObject {
         flags: Qt.FramelessWindowHint
 
         WorkspacesView {
+            anchors.fill: parent
+        }
+    }
+
+    // 11b. Asistente de acople: al acoplar una ventana, las demás para el hueco
+    property var asistenteAcopleWin: Window {
+        objectName: "asistenteAcopleWindow"
+        visible: false
+        width: Screen.width
+        height: Screen.height
+        color: "transparent"
+        flags: Qt.FramelessWindowHint
+
+        AsistenteAcople {
             anchors.fill: parent
         }
     }

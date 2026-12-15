@@ -1,0 +1,65 @@
+#!/bin/bash
+# Identidad de Inti OS (os-release y titan-release): el único sitio que sabe
+# su formato. Lo usan:
+#   - root/customize_airootfs.sh: el live (VARIANT=live);
+#   - paquetes/inti/PKGBUILD: plantillas de inti-os en /usr/lib/inti/
+#     (VARIANT=installed), que el hook inti-identidad.hook copia a su sitio
+#     cuando una actualización de Arch vuelve a dejar el os-release de Arch.
+# No pide ni usa permisos: escribe donde se le dice.
+#
+# uso: inti-identidad VERSION APODO VARIANTE OS_RELEASE TITAN_RELEASE [FECHA]
+#      inti-identidad --poner [RAIZ]   (hook de pacman: copia las plantillas)
+set -euo pipefail
+
+if [[ "${1:-}" == "--poner" ]]; then
+  r="${2:-}"
+  plantillas="${r}/usr/lib/inti"
+  # En el live no: su identidad (VARIANT=live) la escribió el build
+  if grep -qs '^VARIANT="\?live' "${r}/etc/titan-release"; then
+    exit 0
+  fi
+  [[ -r "${plantillas}/os-release" && -r "${plantillas}/titan-release" ]] || exit 0
+  install -Dm644 "${plantillas}/os-release" "${r}/usr/lib/os-release"
+  install -Dm644 "${plantillas}/titan-release" "${r}/etc/titan-release"
+  ln -sf ../usr/lib/os-release "${r}/etc/os-release"
+  exit 0
+fi
+
+if [[ $# -lt 5 ]]; then
+  echo "uso: $0 VERSION APODO VARIANTE OS_RELEASE TITAN_RELEASE [FECHA]" >&2
+  exit 2
+fi
+version=$1 apodo=$2 variante=$3 os=$4 titan=$5 fecha=${6:-}
+# Solo valores normales: van dentro de ficheros que leen sudo, pacman y systemd
+[[ "${version}" =~ ^[0-9]+(\.[0-9]+)*$ ]] || { echo "versión no válida: ${version}" >&2; exit 2; }
+[[ "${apodo}" =~ ^[a-z0-9][a-z0-9-]*$ ]] || { echo "apodo no válido: ${apodo}" >&2; exit 2; }
+[[ "${variante}" =~ ^(live|installed)$ ]] || { echo "variante no válida: ${variante}" >&2; exit 2; }
+
+mkdir -p "$(dirname "${os}")" "$(dirname "${titan}")"
+cat >"${os}" <<FIN
+NAME="Inti OS"
+PRETTY_NAME="Inti OS ${version}"
+VERSION="${version} (${apodo})"
+VERSION_ID="${version}"
+VERSION_CODENAME=${apodo}
+# ID=arch es deliberado: Inti OS es una derivada de Arch y pacman, los hooks
+# y las herramientas de /etc dependen de ese identificador.
+ID=arch
+ID_LIKE=arch
+ANSI_COLOR="38;2;56;214;255"
+HOME_URL="https://github.com/12345678914-design/inti-repo"
+SUPPORT_URL="https://github.com/12345678914-design/inti-repo/issues"
+BUG_REPORT_URL="https://github.com/12345678914-design/inti-repo/issues"
+LOGO=titanlinux-logo
+FIN
+
+{
+  printf 'NAME="Inti OS"\n'
+  printf 'PRETTY_NAME="Inti OS %s"\n' "${version}"
+  printf 'VERSION="%s"\n' "${version}"
+  printf 'VERSION_ID="%s"\n' "${version}"
+  printf 'CODENAME="%s"\n' "${apodo}"
+  [[ -n "${fecha}" ]] && printf 'BUILD_DATE="%s"\n' "${fecha}"
+  printf 'VARIANT="%s"\n' "${variante}"
+  printf 'ID=titan\nID_LIKE=arch\n'
+} >"${titan}"

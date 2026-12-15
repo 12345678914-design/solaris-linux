@@ -11,6 +11,8 @@ use std::process::{Command, ExitCode};
 
 use clap::{Parser, Subcommand};
 
+mod ajustes;
+
 const RELEASE_FILE: &str = "/etc/titan-release";
 const OS_RELEASE: &str = "/usr/lib/os-release";
 const LOGO_FILE: &str = "/usr/share/titan/titan.logo";
@@ -32,8 +34,8 @@ const FALLBACK_LOGO: &str = r#"
 #[command(
     name = "titan",
     version,
-    about = "Titan Linux system CLI",
-    long_about = "Titan Linux system CLI.\n\nRun without arguments to get the branded system summary (fastfetch).",
+    about = "Inti OS system CLI",
+    long_about = "Inti OS system CLI.\n\nRun without arguments to get the branded system summary (fastfetch).",
     subcommand_required = false,
     arg_required_else_help = false
 )]
@@ -65,6 +67,37 @@ enum Command_ {
 
     /// Print the Titan Linux logo.
     Logo,
+
+    /// Tema claro u oscuro del escritorio: `titan tema oscuro`.
+    Tema {
+        /// claro | oscuro | alternar (sin valor muestra el actual).
+        modo: Option<String>,
+    },
+
+    /// Color de acento: `titan acento verde` o `titan acento #ff9500`.
+    Acento {
+        /// Nombre (azul, morado, rosa, rojo, naranja, amarillo, verde, grafito) o #rrggbb.
+        color: Option<String>,
+    },
+
+    /// Fondo de pantalla: sin argumento lista los disponibles.
+    Fondo {
+        /// Número de la lista, nombre de un fondo o ruta a una imagen.
+        imagen: Option<String>,
+    },
+
+    /// Lista las aplicaciones instaladas (nombre y orden para abrirlas).
+    Apps {
+        /// Filtra por nombre u orden.
+        filtro: Option<String>,
+    },
+
+    /// Actualiza el sistema (pacman -Syu y Flatpak).
+    Update {
+        /// Solo mira si hay actualizaciones, sin instalar nada.
+        #[arg(long)]
+        comprobar: bool,
+    },
 }
 
 fn main() -> ExitCode {
@@ -77,6 +110,11 @@ fn main() -> ExitCode {
         Some(Command_::Doctor) => cmd_doctor(),
         Some(Command_::Commands) => cmd_commands(),
         Some(Command_::Logo) => cmd_logo(),
+        Some(Command_::Tema { modo }) => ajustes::cmd_tema(modo),
+        Some(Command_::Acento { color }) => ajustes::cmd_acento(color),
+        Some(Command_::Fondo { imagen }) => ajustes::cmd_fondo(imagen),
+        Some(Command_::Apps { filtro }) => ajustes::cmd_apps(filtro),
+        Some(Command_::Update { comprobar }) => ajustes::cmd_update(comprobar),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -106,7 +144,7 @@ fn cmd_fetch(args: Vec<String>) -> Result<(), String> {
         .args(&args)
         .status()
         .map_err(|_| {
-            "fastfetch is not installed. On Titan Linux run: pacman -S fastfetch".to_string()
+            "fastfetch is not installed. On Inti OS run: pacman -S fastfetch".to_string()
         })?;
     if status.success() {
         Ok(())
@@ -146,7 +184,7 @@ fn cmd_version() -> Result<(), String> {
 
     let name = field(&release, "NAME")
         .or_else(|| field(&os, "NAME"))
-        .unwrap_or_else(|| "Titan Linux".to_string());
+        .unwrap_or_else(|| "Inti OS".to_string());
     let version = field(&release, "VERSION").unwrap_or_else(|| "desarrollo".to_string());
     let codename = field(&release, "CODENAME").unwrap_or_default();
     let build = field(&release, "BUILD_DATE").unwrap_or_default();
@@ -192,7 +230,7 @@ fn cmd_info() -> Result<(), String> {
 
     rows.push((
         "distribucion".into(),
-        field(&os, "PRETTY_NAME").unwrap_or_else(|| "Titan Linux".into()),
+        field(&os, "PRETTY_NAME").unwrap_or_else(|| "Inti OS".into()),
     ));
     rows.push(("kernel".into(), kernel_release()));
     if let Some(v) = fs::read_to_string("/proc/sys/kernel/ostype")
@@ -282,7 +320,7 @@ fn cmd_doctor() -> Result<(), String> {
         name: "kernel",
         ok: true,
         detail: if custom {
-            format!("{krel} (kernel propio de Titan Linux)")
+            format!("{krel} (núcleo propio titan de Inti OS)")
         } else {
             format!("{krel} (kernel de Arch, entrada de respaldo)")
         },
@@ -301,7 +339,8 @@ fn cmd_doctor() -> Result<(), String> {
     let os_name = field(&os, "PRETTY_NAME").unwrap_or_default();
     checks.push(Check {
         name: "os-release",
-        ok: os_name.contains("Titan"),
+        // Desde la 2.0 el sistema se llama «Inti OS» (antes «Titan Linux»)
+        ok: os_name.contains("Inti OS") || os_name.contains("Titan"),
         detail: os_name,
     });
 
@@ -532,5 +571,7 @@ fn cmd_commands() -> Result<(), String> {
     println!();
     println!("\x1b[1;36mTitan\x1b[0m");
     println!("  titan  |  titan info  |  titan doctor  |  titan commands  |  titan logo");
+    println!("  titan tema [claro|oscuro|alternar]  |  titan acento [color]  |  titan fondo [n|nombre|ruta]");
+    println!("  titan apps [filtro]  |  titan update [--comprobar]");
     Ok(())
 }

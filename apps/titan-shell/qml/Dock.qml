@@ -11,7 +11,26 @@ Item {
     property int hoveredIndex: -1
     property int draggedIndex: -1
     property int targetDropIndex: -1
-    readonly property bool isMaximized: windowTracker.hasMaximizedWindow || windowTracker.hasFullscreenWindow
+    // ---------- Preferencias (Ajustes > Escritorio y Dock) ----------
+    readonly property string posicion: { prefs.version; var p = prefs.s("Dock/posicion"); return (p === "izquierda" || p === "derecha") ? p : "abajo" }
+    readonly property bool vertical: posicion !== "abajo"
+    readonly property int iconSize: { prefs.version; return Math.max(28, Math.min(64, prefs.i("Dock/tamano"))) }
+    readonly property int slot: iconSize + 8          // casilla de cada icono
+    readonly property int paso: slot + 4              // casilla + separacion
+    readonly property bool ampliacion: { prefs.version; return prefs.b("Dock/ampliacion") && !prefs.b("Rendimiento/ligero") }
+    readonly property bool ocultarAuto: { prefs.version; return prefs.b("Dock/ocultarAuto") }
+
+    // "isMaximized" = el Dock se esconde y sale al acercar el raton al borde:
+    // con ventanas maximizadas o si se pide ocultarlo siempre.
+    // También con una ventana acoplada abajo (media pantalla, cuarto o mosaico)
+    // Escritorio «islas» (cristal líquido): Inicio y Escritorios van como gotas
+    // a la izquierda del Dock. La franja de abajo está reservada (Islas.qml),
+    // así que las ventanas maximizadas no lo tapan y no hace falta esconderlo.
+    readonly property bool islas: { prefs.version; return prefs.b("Escritorio/islas") && posicion === "abajo" }
+    readonly property int altoGota: slot + 14
+    readonly property int anchoGotas: islas ? altoGota + 10 + (altoGota - 10) + 10 : 0
+    readonly property bool isMaximized: ocultarAuto || (!islas && (windowTracker.hasMaximizedWindow || windowTracker.hasFullscreenWindow
+                                        || windowTracker.hasTiledWindow))
     property bool dockRevealed: false
     readonly property bool shouldShowDock: !shellBackend.launcherVisible && (!isMaximized || dockRevealed)
 
@@ -40,6 +59,7 @@ Item {
     property bool ctxIsPinned: false
     property bool ctxIsRunning: false
     property real ctxMenuX: 0
+    property real ctxMenuY: 0
     property bool ctxMenuVisible: false
     property var ctxWindows: []
 
@@ -47,11 +67,11 @@ Item {
     function refreshMask() {
         if (!dockContainer.Window || !dockContainer.Window.window) return
         var win = dockContainer.Window.window
-        var gx = dockBg.x - maskPad
+        var gx = dockBg.x - anchoGotas - maskPad
         var gy = dockBg.y - maskPad
-        var gw = dockBg.width + maskPad * 2
+        var gw = dockBg.width + anchoGotas + maskPad * 2
         var gh = dockBg.height + maskPad * 2
-        shellBackend.updateDockMask(win, gx, gy, gw, gh, isMaximized, dockRevealed, ctxMenuVisible)
+        shellBackend.updateDockMask(win, gx, gy, gw, gh, isMaximized, dockRevealed, ctxMenuVisible, posicion)
     }
 
     Timer {
@@ -62,6 +82,9 @@ Item {
     }
 
     onCtxMenuVisibleChanged: refreshMask()
+    onPosicionChanged: { ctxMenuVisible = false; maskTimer.restart() }
+    onWidthChanged: maskTimer.restart()
+    onHeightChanged: maskTimer.restart()
     onDockRevealedChanged: refreshMask()
 
     onIsMaximizedChanged: {
@@ -118,7 +141,7 @@ Item {
             Rectangle {
                 visible: row.showDot
                 width: 5; height: 5; radius: 2.5
-                color: "#0a84ff"
+                color: theme.accent
                 anchors.verticalCenter: parent.verticalCenter
             }
 
@@ -144,10 +167,11 @@ Item {
     // ---------- Zonas de activación (auto-ocultar) ----------
     MouseArea {
         id: bottomTrigger
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.bottom: parent.bottom
-        height: 3
+        // Franja de 3 px pegada al borde donde vive el Dock
+        x: dockContainer.posicion === "derecha" ? parent.width - 3 : 0
+        y: dockContainer.vertical ? 0 : parent.height - 3
+        width: dockContainer.vertical ? 3 : parent.width
+        height: dockContainer.vertical ? parent.height : 3
         hoverEnabled: true
         enabled: dockContainer.isMaximized
         z: 10
@@ -159,10 +183,10 @@ Item {
 
     MouseArea {
         id: dockHoverArea
-        anchors.horizontalCenter: dockBg.horizontalCenter
-        anchors.bottom: parent.bottom
+        x: dockBg.x - 12
+        y: dockBg.y - 12
         width: dockBg.width + 24
-        height: dockBg.height + 16
+        height: dockBg.height + 24
         hoverEnabled: true
         enabled: dockContainer.shouldShowDock
         z: 5
@@ -192,14 +216,16 @@ Item {
     // ---------- DOCK ----------
     Item {
         id: dockBg
-        height: 58
-        width: dockRow.width + 24
+        width: dockContainer.vertical ? dockContainer.slot + 14 : dockRow.width + 24
+        height: dockContainer.vertical ? dockRow.height + 24 : dockContainer.slot + 14
         z: 20
-        anchors.horizontalCenter: parent.horizontalCenter
-        anchors.bottom: parent.bottom
-        anchors.bottomMargin: 8
+        x: dockContainer.posicion === "izquierda" ? 8
+           : dockContainer.posicion === "derecha" ? parent.width - width - 8
+           : (parent.width - width + dockContainer.anchoGotas) / 2
+        y: dockContainer.vertical ? (parent.height - height) / 2 : parent.height - height - 8
 
         onWidthChanged: maskTimer.restart()
+        onHeightChanged: maskTimer.restart()
         onXChanged: maskTimer.restart()
         onYChanged: maskTimer.restart()
 
@@ -214,15 +240,26 @@ Item {
                 onRunningChanged: if (!running) dockContainer.refreshMask()
             }
         }
+        Behavior on height {
+            NumberAnimation {
+                duration: 180
+                easing.type: Easing.OutCubic
+                onRunningChanged: if (!running) dockContainer.refreshMask()
+            }
+        }
         Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
+        // Al esconderse se desliza hacia su borde
         transform: Translate {
-            y: dockContainer.shouldShowDock ? 0 : 85
+            x: dockContainer.shouldShowDock ? 0 : (dockContainer.posicion === "izquierda" ? -85 : dockContainer.posicion === "derecha" ? 85 : 0)
+            y: dockContainer.shouldShowDock || dockContainer.vertical ? 0 : 85
+            Behavior on x { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
             Behavior on y { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
         }
 
         // Sombra barata (dos capas translúcidas, sin efectos de GPU)
         Rectangle {
+            visible: !dockContainer.islas
             anchors.fill: parent
             anchors.margins: -2
             anchors.topMargin: 0
@@ -232,6 +269,7 @@ Item {
             z: -2
         }
         Rectangle {
+            visible: !dockContainer.islas
             anchors.fill: parent
             anchors.margins: -1
             anchors.bottomMargin: -2
@@ -241,11 +279,12 @@ Item {
         }
 
         GlassPanel {
+            visible: !dockContainer.islas
             anchors.fill: parent
             radius: dockContainer.dockRadius
             tint: dockContainer.dockTint
             wallpaper: dockContainer.wallpaperPath
-            originX: dockBg.x
+            originX: dockContainer.pantallaX(dockBg.x)
             originY: (typeof Screen !== "undefined" && Screen.height > 0) ? (Screen.height - dockContainer.height + dockBg.y) : dockBg.y
             sceneWidth: (typeof Screen !== "undefined" && Screen.width > 0) ? Screen.width : dockContainer.width
             sceneHeight: (typeof Screen !== "undefined" && Screen.height > 0) ? Screen.height : 1080
@@ -253,10 +292,14 @@ Item {
             highlightColor: theme.specularGlow
         }
 
-        Row {
+        // Fila (abajo) o columna (a los lados)
+        Grid {
             id: dockRow
             anchors.centerIn: parent
             spacing: 4
+            flow: dockContainer.vertical ? Grid.TopToBottom : Grid.LeftToRight
+            columns: dockContainer.vertical ? 1 : Math.max(1, dockRepeater.count)
+            rows: dockContainer.vertical ? Math.max(1, dockRepeater.count) : 1
 
             Repeater {
                 id: dockRepeater
@@ -278,6 +321,102 @@ Item {
         }
     }
 
+    // ---------- Islas: cristal líquido del Dock con las gotas de Inicio y Escritorios ----------
+    Item {
+        id: gotas
+        visible: dockContainer.islas && dockBg.visible
+        opacity: dockBg.opacity
+        z: 19
+        x: dockBg.x - dockContainer.anchoGotas
+        y: dockBg.y
+        width: dockContainer.anchoGotas + dockBg.width
+        height: dockBg.height
+        transform: Translate {
+            y: dockContainer.shouldShowDock ? 0 : 85
+            Behavior on y { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+        }
+        readonly property real a: dockContainer.altoGota
+        readonly property real b: dockContainer.altoGota - 10
+
+        CristalLiquido {
+            anchors.fill: parent
+            oscuro: theme.isDark
+            origenX: gotas.x
+            origenY: (Screen.height > 0 ? Screen.height : dockContainer.height) - dockContainer.height + gotas.y
+            formas: [Qt.rect(0, 0, gotas.a, gotas.a),
+                     Qt.rect(gotas.a + 10, 5, gotas.b, gotas.b),
+                     Qt.rect(dockContainer.anchoGotas, 0, dockBg.width, dockBg.height)]
+            radios: [gotas.a / 2, gotas.b / 2, Math.min(gotas.a / 2, 26)]
+            union_: 10
+        }
+
+        // Inicio: el sol de Inti
+        Item {
+            width: gotas.a; height: gotas.a
+            Rectangle {
+                anchors.centerIn: parent
+                width: parent.width - 10; height: width; radius: width / 2
+                color: shellBackend.launcherVisible || zonaInicio.containsMouse
+                       ? (theme.isDark ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.07)) : "transparent"
+            }
+            Image {
+                anchors.centerIn: parent
+                width: parent.width * 0.62; height: width
+                sourceSize: Qt.size(96, 96)
+                source: "qrc:/icons/solaris-logo.png"
+                smooth: true
+                scale: zonaInicio.pressed ? 0.9 : 1
+                Behavior on scale { NumberAnimation { duration: 90 } }
+            }
+            MouseArea {
+                id: zonaInicio
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: shellBackend.toggleLauncher()
+            }
+        }
+
+        // Escritorios: abre la vista de escritorios (antes, el número de arriba)
+        Item {
+            x: gotas.a + 10; y: 5
+            width: gotas.b; height: gotas.b
+            Rectangle {
+                anchors.centerIn: parent
+                width: parent.width - 8; height: width; radius: width / 2
+                color: shellBackend.workspacesVisible || zonaEscritorios.containsMouse
+                       ? (theme.isDark ? Qt.rgba(1, 1, 1, 0.14) : Qt.rgba(0, 0, 0, 0.07)) : "transparent"
+            }
+            Grid {
+                anchors.centerIn: parent
+                columns: 2; spacing: 3
+                Repeater {
+                    model: 4
+                    Rectangle {
+                        width: 8; height: 8; radius: 2.5
+                        color: index === 0 ? (theme.isDark ? "white" : "#1d1d1f") : "transparent"
+                        border.width: 1.5
+                        border.color: theme.isDark ? "white" : "#1d1d1f"
+                    }
+                }
+            }
+            MouseArea {
+                id: zonaEscritorios
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: shellBackend.workspacesVisible = !shellBackend.workspacesVisible
+            }
+        }
+    }
+
+    // X en pantalla de algo del Dock (la ventana del Dock a la derecha no empieza en 0)
+    function pantallaX(xLocal) {
+        if (posicion === "derecha" && typeof Screen !== "undefined" && Screen.width > 0)
+            return Screen.width - dockContainer.width + xLocal
+        return xLocal
+    }
+
     // ---------- Menú contextual ----------
     function openContextMenu(appId, appName, appIcon, isPinned, isRunning, clickX, clickY) {
         ctxAppId = appId
@@ -292,6 +431,12 @@ Item {
         if (targetX + contextMenu.width > dockContainer.width - 12)
             targetX = dockContainer.width - contextMenu.width - 12
         ctxMenuX = targetX
+
+        var targetY = clickY - contextMenu.height / 2
+        if (targetY < 12) targetY = 12
+        if (targetY + contextMenu.height > dockContainer.height - 12)
+            targetY = dockContainer.height - contextMenu.height - 12
+        ctxMenuY = targetY
 
         ctxMenuVisible = true
         contextMenu.forceActiveFocus()
@@ -310,32 +455,30 @@ Item {
         z: 9999
         width: 220
         height: menuCol.height + 16
-        x: dockContainer.ctxMenuX
-        anchors.bottom: dockBg.top
-        anchors.bottomMargin: 10
+        // Encima del Dock, o a su lado si el Dock esta en un lateral
+        x: dockContainer.posicion === "izquierda" ? dockBg.x + dockBg.width + 10
+           : dockContainer.posicion === "derecha" ? dockBg.x - width - 10
+           : dockContainer.ctxMenuX
+        y: dockContainer.vertical ? dockContainer.ctxMenuY : dockBg.y - height - 10
 
         // Aparece con fundido + escala suave
         opacity: dockContainer.ctxMenuVisible ? 1.0 : 0.0
         scale: dockContainer.ctxMenuVisible ? 1.0 : 0.94
         visible: opacity > 0.01
-        transformOrigin: Item.Bottom
+        transformOrigin: dockContainer.posicion === "izquierda" ? Item.Left : dockContainer.posicion === "derecha" ? Item.Right : Item.Bottom
         Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
         Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
 
         focus: dockContainer.ctxMenuVisible
         Keys.onEscapePressed: dockContainer.ctxMenuVisible = false
 
-        GlassPanel {
+        // Fondo opaco (como los menús de Windows y macOS): se lee mejor que el vidrio
+        Rectangle { anchors.fill: parent; anchors.bottomMargin: -3; radius: 13; color: Qt.rgba(0, 0, 0, theme.isDark ? 0.35 : 0.12) }
+        Rectangle {
             anchors.fill: parent
             radius: 12
-            tint: dockContainer.menuTint
-            wallpaper: dockContainer.wallpaperPath
-            originX: contextMenu.x
-            originY: (typeof Screen !== "undefined" && Screen.height > 0) ? (Screen.height - dockContainer.height + contextMenu.y) : contextMenu.y
-            sceneWidth: (typeof Screen !== "undefined" && Screen.width > 0) ? Screen.width : dockContainer.width
-            sceneHeight: (typeof Screen !== "undefined" && Screen.height > 0) ? Screen.height : 1080
-            borderColor: theme.glassBorder
-            highlightColor: theme.specularGlow
+            color: theme.isDark ? "#161618" : "#ffffff"
+            border.color: theme.isDark ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(0, 0, 0, 0.14)
         }
 
         Column {
