@@ -69,7 +69,7 @@ static const struct wl_message zwlr_foreign_toplevel_manager_v1_events[] = {
 	{ "finished", "", wlr_foreign_toplevel_management_unstable_v1_types + 0 },
 };
 
-WL_PRIVATE const struct wl_interface zwlr_foreign_toplevel_manager_v1_interface = {
+extern const struct wl_interface zwlr_foreign_toplevel_manager_v1_interface = {
 	"zwlr_foreign_toplevel_manager_v1", 3,
 	1, zwlr_foreign_toplevel_manager_v1_requests,
 	2, zwlr_foreign_toplevel_manager_v1_events,
@@ -99,7 +99,7 @@ static const struct wl_message zwlr_foreign_toplevel_handle_v1_events[] = {
 	{ "parent", "3?o", wlr_foreign_toplevel_management_unstable_v1_types + 11 },
 };
 
-WL_PRIVATE const struct wl_interface zwlr_foreign_toplevel_handle_v1_interface = {
+const struct wl_interface zwlr_foreign_toplevel_handle_v1_interface = {
 	"zwlr_foreign_toplevel_handle_v1", 3,
 	10, zwlr_foreign_toplevel_handle_v1_requests,
 	8, zwlr_foreign_toplevel_handle_v1_events,

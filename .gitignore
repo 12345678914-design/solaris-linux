@@ -180,3 +180,8 @@ apps/titan-greeter/helper/.qmake.stash
 
 # Paquetes de Inti que build-iso.sh copia al perfil (se generan)
 iso/titan/airootfs/root/inti-paquetes/
+PruebaJFrame.*
+disenos/
+*.pdf
+listados-codigo.txt
+pruebas/banco/pruebas/dock-islas-inteligente.py
